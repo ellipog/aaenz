@@ -12,10 +12,10 @@
 <p align="center">The website of Aaen Studios.</p>
 
 <p align="center">
+  <a href="https://loom.rip">織 LOOM</a> 〜
   <a href="https://calxlang.com">算 CALX</a> 〜
   <a href="https://calcitemc.com">晶 CALCITE</a> 〜
-  <a href="https://loom.rip">織 LOOM</a> 〜
-  <a href="https://aaen.studio/minecraft">星 STELLAR</a>
+  <a href="https://aaen.studio/#stellar">星 STELLAR</a>
 </p>
 
 <p align="center">
@@ -31,29 +31,15 @@ Drawn by [`engine.ts`](components/ascii/engine.ts) from [`programs.ts`](componen
 | Plate | Glyphs | On |
 |---|---|---|
 | `hero` | 光 翼 羽 天 | home |
-| `octagon` | 壁 人 | home |
+| `threads` | 〜 書 読 消 | loom |
 | `spindle` | 式 算 解 | Calx |
 | `frontier` | 砂 草 森 山 人 | Calcite |
 | `rays` | 目 田 口 光 | home |
-| `world` | 草 土 石 鉄 人 | Minecraft |
-| `weave` | 使 読 書 消 | loom |
-| `vortex` | 核 機 | kern |
-| `river` | 音 映 詠 唱 | galdr |
-| `orb` | 読 語 字 | yomion |
+| `world` | 草 土 石 鉄 人 | Stellar |
 | `stream` | 言 語 人 | contact |
-| `stars` | 星 | Stellar |
-| `strata` | 草 基 土 盤 | Armature |
-| `quests` | 章 任 条 報 | Tenet |
-| `clouds` | 雲 人 | /minecraft |
 | `shore` | 星 骨 身 肉 | footer |
 | `kanji` | 無 空 虚 | 404 |
 | `current` | 〜 ︴ | background |
-
-<p align="center">
-  <a href="https://aaen.studio/minecraft">
-    <img src="https://aaen.studio/minecraft/opengraph-image" alt="Minecraft share card" width="600">
-  </a>
-</p>
 
 ## Running it
 

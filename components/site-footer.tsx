@@ -17,16 +17,15 @@ export default function SiteFooter({ home = true }: { home?: boolean }) {
   const base = home ? "" : "/";
   const links: [glyph: string, label: string, href: string][] = [
     ["天", "↑ TOP", "#top"],
-    ["作", "WORKS", `${base}#works`],
+    ["作", "WORKS", `${base}#loom`],
+    ["織", "LOOM", "https://loom.rip"],
     ["算", "CALX", "https://calxlang.com"],
     ["晶", "CALCITE", "https://calcitemc.com"],
-    ["織", "LOOM", "https://loom.rip"],
-    ["星", "MINECRAFT", "/minecraft"],
-    ["又", "ALSO", `${base}#also`],
+    ["星", "MINECRAFT", `${base}#stellar`],
     ["典", "ELLIPOG.DEV", "https://ellipog.dev"],
     ["源", "GITHUB", "https://github.com/aaen-studios"],
     ["文", "CONTACT", `mailto:${contactEmail}`],
-    ["家", "AAENZ.NO", "/"],
+    ["家", "AAEN.STUDIO", "/"],
   ];
   const out = (href: string) => (href.startsWith("http") ? { rel: "noreferrer", target: "_blank" } : {});
   const hz = HORIZON * 100;

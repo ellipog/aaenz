@@ -12,11 +12,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
       url: "https://aaen.studio/",
     },
-    {
-      changeFrequency: "monthly",
-      lastModified: new Date(),
-      priority: 0.8,
-      url: "https://aaen.studio/minecraft",
-    },
   ];
 }

@@ -1272,18 +1272,15 @@ export class Engine {
     }
   }
 
-  // Click: an octagonal barrier ring opens from the point and fades.
+  // Click: a small octagonal ring opens from the point and fades, faint, a breath rather than a wave.
   private ripple(t: number) {
     const { glyph, alpha, ink, cols, rows } = this.api!;
-    const life = 1.5;
+    const life = 0.8;
     this.ripples = this.ripples.filter((r) => t - r.t < life);
     for (const rp of this.ripples) {
       const age = t - rp.t;
-      const fadeOut = 1 - age / life;
-      for (const [rad, c] of [
-        [age * 26, INK.RED],
-        [age * 26 - 3, INK.DIM],
-      ] as const) {
+      const fadeOut = (1 - age / life) * 0.55;
+      for (const [rad, c] of [[age * 11, INK.DIM]] as const) {
         if (rad < 1) continue;
         const x0 = Math.max(0, Math.floor(rp.x - rad * 1.1 - 1));
         const x1 = Math.min(cols - 1, Math.ceil(rp.x + rad * 1.1 + 1));

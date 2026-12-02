@@ -5,9 +5,9 @@ import ScrollRail from "@/components/scroll-rail";
 import SiteSchema from "@/components/site-schema";
 import "./globals.css";
 
-const title = "aaen studios — Calx, Calcite and Stellar";
+const title = "aaen studios — loom, Calx, Calcite and Stellar";
 const description =
-  "Aaen Studios is an independent software studio — Calx, a compiled language that is memory-safe without a garbage collector and exact to the bit; Calcite, a Minecraft server written from scratch in it; loom, a self-hostable agent app built on it; and Stellar, a suite of Minecraft mods for Fabric and NeoForge. Also kern, galdr and yomion.";
+  "Aaen Studios is an independent software studio — loom, a self-hostable agent app; Calx, a compiled language that is memory-safe without a garbage collector and exact to the bit; Calcite, a Minecraft server written from scratch in Calx; and Stellar, a suite of Minecraft mods for Fabric and NeoForge.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://aaen.studio"),

@@ -190,217 +190,6 @@ export const hero: Program<{ word?: string }> = {
   },
 };
 
-/* --------------------------------------------------------- 結界 octagon --- */
-
-/*
- * The barrier: concentric walls round one small 人, drifting outward under a slow
- * pulse. They began as octagons and have softened into ripples — each ring
- * wavers as it travels, and every cell is the wave stroke of its ring's tangent.
- */
-export const octagon: Program = {
-  glyphs: () => ["・", "丶", "星", "900:人", "壁"],
-  create(api) {
-    const { cols, rows } = api;
-    const dot = api.g("・");
-    const speck = api.g("丶");
-    const star = api.g("星");
-    const wall = api.g("壁");
-    const person = api.g("900:人");
-    const cx = cols / 2;
-    const cy = rows / 2;
-    // room at the rim for the ripples, so no ring is ever clipped flat by the plate's edge
-    const R = Math.min(cols, rows) / 2 - 3;
-    const inner = R * 0.24;
-    const sp = Math.max(1.7, (R - inner) / 10);
-    // distance out from the centre, rippled by noise: rings like a dropped stone's
-    const field = (dx: number, dy: number, t: number) =>
-      Math.hypot(dx, dy) +
-      Math.sin(Math.atan2(dy, dx) * 5 + t * 0.9) * 1.3 +
-      (fbm(dx * 0.1 + 3, dy * 0.1 + t * 0.15, 2) - 0.5) * 4;
-    // the field at every cell this frame, so a cell's tangent can be read off its neighbours
-    const F = new Float32Array(cols * rows);
-    const at = (x: number, y: number) => F[Math.min(rows - 1, Math.max(0, y)) * cols + Math.min(cols - 1, Math.max(0, x))];
-    // the stroke of the ring's tangent, jittered a little per cell so the four stroke
-    // sectors blend into each other instead of reading as the sides of an octagon
-    const tangent = (x: number, y: number, dx: number, dy: number) =>
-      flowGlyph(
-        api,
-        Math.atan2(at(x, y + 1) - at(x, y - 1), at(x + 1, y) - at(x - 1, y)) +
-          Math.PI / 2 +
-          (hash(Math.floor(dx * 2), Math.floor(dy * 2), 7) - 0.5) * 0.9,
-      );
-
-    return (t) => {
-      const { glyph, alpha, ink } = api;
-      const phase = (t * 0.8) % sp;
-      const pulse = ((t * 9) % (R * 2.2)) - R * 0.2;
-      const P = api.pointer;
-      const s2 = (R * 0.32) ** 2;
-      const pull = sp * 2.2;
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) F[y * cols + x] = field(x + 0.5 - cx, y + 0.5 - cy, t);
-      }
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const i = y * cols + x;
-          const dx = x + 0.5 - cx;
-          const dy = y + 0.5 - cy;
-          let d = F[i];
-          if (P.on) {
-            const px = x + 0.5 - P.x;
-            const py = y + 0.5 - P.y;
-            d -= pull * Math.exp(-(px * px + py * py) / s2);
-          }
-          if (d > R + 0.6) {
-            const h = hash(x, y, 11);
-            if (h > 0.982) {
-              glyph[i] = h > 0.996 ? star : speck;
-              alpha[i] = 0.15 + 0.4 * (0.5 + 0.5 * Math.sin(t * 1.3 + h * 40));
-              ink[i] = INK.BONE;
-            }
-            continue;
-          }
-          const boost = Math.max(0, 1 - Math.abs(d - pulse) / 1.6);
-          // no outer wall: the rings thin out as they reach the rim, like water settling
-          const rim = 1 - smooth(R * 0.62, R + 0.6, d);
-          if (d > inner) {
-            const k = (((d - inner - phase) % sp) + sp) % sp;
-            if (k < 1) {
-              glyph[i] = tangent(x, y, dx, dy);
-              alpha[i] = (0.4 + 0.6 * boost) * rim;
-              ink[i] = INK.BONE;
-            } else if (hash(x, y, 3) > 0.55) {
-              glyph[i] = dot;
-              alpha[i] = 0.07 + 0.2 * boost;
-              ink[i] = INK.BONE;
-            }
-          } else {
-            const p = d / inner;
-            if (hash(x, y, 5) < 0.25 + 0.5 * p) {
-              glyph[i] = p > 0.7 ? wall : speck;
-              alpha[i] = 0.08 + 0.3 * p * p;
-              ink[i] = INK.BONE;
-            }
-          }
-        }
-      }
-      api.put(Math.floor(cx), Math.floor(cy), person, 1, INK.RED);
-    };
-  },
-};
-
-/* --------------------------------------------------------------- 読 orb --- */
-
-const orbSurface: Spec[] = ["読", "語", "字", "言", "文", "書", "音", "声"];
-
-/*
- * The orb-and-ring plate, turning: a globe surfaced with the characters of
- * language, ringed by the kana running in orbit, one red star riding the ring,
- * and far below it a single figure falling, as in the ink original.
- */
-export const orb: Program = {
-  glyphs: () => [...orbSurface, ...orbSurface.map((s) => `900:${s}`), "900:星", "人", "・"],
-  create(api) {
-    const { cols, rows } = api;
-    const thin = orbSurface.map((s) => api.g(s));
-    const heavy = orbSurface.map((s) => api.g(`900:${s}`));
-    const kana = KATA.map((k) => api.g(k));
-    const star = api.g("900:星");
-    const fall = api.g("人");
-    const dot = api.g("・");
-    const cx = cols / 2;
-    const cy = rows * 0.44;
-    const R = Math.max(3, Math.min(rows * 0.3, cols / 5.4));
-    const rx = R * 2.35;
-    const ry = R * 0.44;
-    const tilt = -0.09;
-    const ct = Math.cos(tilt);
-    const st = Math.sin(tilt);
-    const lx = 0.5;
-    const ly = -0.5;
-    const lz = Math.sqrt(1 - lx * lx - ly * ly);
-    const perimeter = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-    const N = Math.max(24, Math.round(perimeter));
-
-    const ring = (phi: number, scale = 1): [number, number, boolean] => {
-      const px = Math.cos(phi) * rx * scale;
-      const py = Math.sin(phi) * ry * scale;
-      return [cx + px * ct - py * st, cy + px * st + py * ct, Math.sin(phi) < 0];
-    };
-    const onDisc = (x: number, y: number) => Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < R + 0.2;
-
-    return (t) => {
-      const { glyph, alpha, ink } = api;
-      const spin = t * 0.3;
-
-      // a faint field of dust, so the globe hangs in something
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const h = hash(x, y, 31);
-          if (h > 0.986) api.put(x, y, dot, 0.12 + 0.2 * (0.5 + 0.5 * Math.sin(t + h * 50)), INK.BONE);
-        }
-      }
-
-      const y0 = Math.max(0, Math.floor(cy - R - 1));
-      const y1 = Math.min(rows - 1, Math.ceil(cy + R + 1));
-      const x0 = Math.max(0, Math.floor(cx - R - 1));
-      const x1 = Math.min(cols - 1, Math.ceil(cx + R + 1));
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) {
-          const dx = (x + 0.5 - cx) / R;
-          const dy = (y + 0.5 - cy) / R;
-          const r2 = dx * dx + dy * dy;
-          if (r2 > 1) continue;
-          const i = y * cols + x;
-          const nz = Math.sqrt(1 - r2);
-          const shade = Math.max(0, dx * lx + dy * ly + nz * lz);
-          if (r2 > 0.82) {
-            glyph[i] = flowGlyph(api, Math.atan2(dy, dx) + Math.PI / 2);
-            alpha[i] = 0.3 + 0.6 * shade;
-            ink[i] = INK.BONE;
-            continue;
-          }
-          const lon = Math.atan2(dx, nz) + spin;
-          const lat = Math.asin(dy);
-          const u = Math.floor((lon / (Math.PI * 2)) * 22 + 1000);
-          const v = Math.floor(((lat + Math.PI / 2) / Math.PI) * 11);
-          const k = Math.floor(hash(u, v, 21) * thin.length);
-          glyph[i] = shade > 0.62 ? heavy[k] : thin[k];
-          alpha[i] = 0.06 + 0.94 * Math.pow(shade, 1.6);
-          ink[i] = INK.BONE;
-        }
-      }
-
-      // the ring: an outer stream of kana, an inner hairline of strokes
-      const step = Math.floor(t * 3.2);
-      for (let k = 0; k < N; k++) {
-        const phi = (k / N) * Math.PI * 2;
-        const [x, y, back] = ring(phi);
-        const xi = Math.floor(x);
-        const yi = Math.floor(y);
-        if (xi < 0 || yi < 0 || xi >= cols || yi >= rows) continue;
-        if (back && onDisc(xi, yi)) continue;
-        api.put(xi, yi, kana[(((k - step) % kana.length) + kana.length) % kana.length], back ? 0.4 : 1, INK.BONE);
-        const [hx, hy, hb] = ring(phi, 0.86);
-        const hxi = Math.floor(hx);
-        const hyi = Math.floor(hy);
-        if (hb && onDisc(hxi, hyi)) continue;
-        const tx = -Math.sin(phi) * rx;
-        const ty = Math.cos(phi) * ry;
-        const tangent = Math.atan2(tx * st + ty * ct, tx * ct - ty * st);
-        if (hb && glyph[hyi * cols + hxi] >= 0) continue;
-        api.put(hxi, hyi, flowGlyph(api, tangent), hb ? 0.18 : 0.45, INK.DIM);
-      }
-
-      const [sx, sy, sback] = ring(t * 0.4);
-      if (!(sback && onDisc(Math.floor(sx), Math.floor(sy)))) api.put(Math.floor(sx), Math.floor(sy), star, 1, INK.RED);
-
-      const fy = cy + R * 2.15 + Math.sin(t * 0.6) * 0.5;
-      if (fy < rows - 1) api.put(Math.floor(cx + Math.sin(t * 0.25) * 2), Math.floor(fy), fall, 0.8, INK.BONE);
-    };
-  },
-};
-
 /* ------------------------------------------------------- 光 cross / city --- */
 
 const city: Spec[] = ["目", "田", "口", "日", "皿", "亠"];
@@ -619,150 +408,6 @@ export const stream: Program<{ x?: number; y?: number }> = {
         api.put(x, y, words[word[k]], 0.85 * fade, hash(k, 9) > 0.93 ? INK.RED : INK.BONE);
       }
       api.put(ox, oy, me, 1, INK.RED);
-    };
-  },
-};
-
-/* ------------------------------------------------------- 核 vortex ------ */
-
-/*
- * kern: one 核 at the heart, a fleet of server instances — 機 — in orbit round it.
- * Spiral currents wind in towards the core and turn with it; each instance
- * keeps its own orbit, the inner ones quicker, trailing a wake of the strokes
- * of its own path. One of them is red.
- */
-export const vortex: Program<{ x?: number; y?: number; r?: number }> = {
-  glyphs: () => ["900:核", "機", "・"],
-  create(api, o) {
-    const { cols, rows } = api;
-    const core = api.g("900:核");
-    const unit = api.g("機");
-    const dot = api.g("・");
-    // on a narrow screen the text sits below, so the core rises to the middle-top, unless placed outright
-    const narrow = cols < 50;
-    const cx = cols * (o.x ?? (narrow ? 0.5 : 0.66));
-    const cy = rows * (o.y ?? (narrow ? 0.34 : 0.5));
-    // `r` sizes the vortex to the plate's short side, for a small plate with its words set below it
-    const R = o.r ? Math.min(cols, rows) * o.r : Math.min(cols * (narrow ? 0.62 : 0.48), rows * 0.62);
-    const ARMS = 3;
-    const B = 1.5; // how tightly the arms wind
-    const fleet = Array.from({ length: 9 }, (_, k) => ({
-      r: R * (0.22 + 0.68 * (k / 8)) * (0.9 + 0.2 * hash(k, 1)),
-      a: hash(k, 2) * Math.PI * 2,
-      w: 1.5 / Math.sqrt(R * (0.22 + 0.68 * (k / 8))),
-      red: k === 5,
-    }));
-
-    return (t) => {
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const dx = x + 0.5 - cx;
-          const dy = y + 0.5 - cy;
-          const r = Math.hypot(dx, dy);
-          if (r < 1.2 || r > R * 1.15) {
-            if (hash(x, y, 31) > 0.988) api.put(x, y, dot, 0.08, INK.DIM);
-            continue;
-          }
-          const th = Math.atan2(dy, dx);
-          const arm = 0.5 + 0.5 * Math.cos(ARMS * (th - B * Math.log(r)) + t * 0.7);
-          const env = smooth(1.5, 4, r) * (1 - smooth(R * 0.55, R * 1.15, r));
-          const a = arm ** 10 * env;
-          if (a < 0.08) continue;
-          // the arm's own direction: perpendicular to the gradient of its phase
-          const gx = -dy - B * dx;
-          const gy = dx - B * dy;
-          api.put(x, y, flowGlyph(api, Math.atan2(gy, gx) + Math.PI / 2), 0.08 + 0.5 * a, INK.BONE);
-        }
-      }
-      for (const f of fleet) {
-        const ang = f.a + t * f.w;
-        for (let j = 12; j >= 1; j--) {
-          const b = ang - j / f.r;
-          const x = Math.floor(cx + Math.cos(b) * f.r);
-          const y = Math.floor(cy + Math.sin(b) * f.r);
-          api.put(x, y, flowGlyph(api, b + Math.PI / 2), 0.5 * (1 - j / 13), f.red ? INK.RED : INK.BONE);
-        }
-        api.put(Math.floor(cx + Math.cos(ang) * f.r), Math.floor(cy + Math.sin(ang) * f.r), unit, 1, f.red ? INK.RED : INK.BONE);
-      }
-      api.put(Math.floor(cx), Math.floor(cy), core, 1, INK.BONE);
-    };
-  },
-};
-
-/* -------------------------------------------------------- 詠 river ------ */
-
-/*
- * galdr: raw media in, enchanted media out. On the left the stream churns —
- * strokes at every angle, 音 映 像 声 tumbling through it. A column of 詠 and 唱
- * stands across it, the incantation, a red pulse running down it. Past it the
- * water runs clean: even lanes of waves, and every word carried along one.
- */
-export const river: Program<{ gate?: number }> = {
-  glyphs: () => ["音", "映", "像", "声", "詠", "唱", "・"],
-  create(api, o) {
-    const { cols, rows } = api;
-    const media = ["音", "映", "像", "声"].map((m) => api.g(m));
-    const chant = [api.g("詠"), api.g("唱")];
-    const dot = api.g("・");
-    const gx = Math.floor(cols * (o.gate ?? 0.34));
-    const S = Math.max(3, Math.round(rows / 8)); // lane spacing
-    const A = S * 0.9;
-    const wave = (x: number, t: number) => smooth(gx + 1, gx + 14, x) * A * Math.sin(x * 0.11 - t * 1.3);
-    const slope = (x: number, t: number) => wave(x + 0.5, t) - wave(x - 0.5, t);
-    const n = Math.max(10, Math.round(cols / 3));
-    const words = Array.from({ length: n }, (_, k) => ({
-      x: hash(k, 1) * cols,
-      lane: Math.floor(hash(k, 2) * (rows / S + 1)),
-      v: 5 + hash(k, 3) * 4,
-      g: Math.floor(hash(k, 4) * media.length),
-      red: hash(k, 5) > 0.9,
-    }));
-    let last = 0;
-
-    return (t) => {
-      const dt = Math.min(0.1, Math.max(0, t - last));
-      last = t;
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          if (x < gx - 1) {
-            // raw: turbulence, strokes every which way
-            const c = fbm(x * 0.17 + t * 0.4, y * 0.22 - t * 0.3, 2) * smooth(0, gx * 0.5, x);
-            if (c > 0.58) {
-              const ang = (fbm(x * 0.1, y * 0.1 + t * 0.6, 2) - 0.5) * 9;
-              api.put(x, y, flowGlyph(api, ang), 0.1 + (c - 0.58) * 1.6, INK.BONE);
-            }
-          } else if (x === gx) {
-            // the incantation
-            const head = (t * 9) % (rows + 12) - 6;
-            const hot = Math.abs(y - head) < 2;
-            api.put(x, y, chant[y % 2], hot ? 1 : 0.45, hot ? INK.RED : INK.BONE);
-          } else if (x > gx + 1) {
-            // enchanted: even lanes, each riding the same wave
-            const v = y - wave(x, t);
-            const lane = Math.round(v / S);
-            if (Math.abs(v - lane * S) < 0.55) {
-              const swell = 0.5 + 0.5 * Math.sin(x * 0.22 - t * 3 + lane);
-              api.put(x, y, flowGlyph(api, Math.atan2(slope(x, t), 1)), 0.22 + 0.5 * swell, INK.BONE);
-            }
-          } else if (hash(x, y, 41) > 0.7) {
-            api.put(x, y, dot, 0.15, INK.DIM);
-          }
-        }
-      }
-      for (const w of words) {
-        w.x += w.v * dt;
-        if (w.x >= cols) {
-          w.x -= cols;
-          w.g = (w.g + 1) % media.length;
-        }
-        const x = Math.floor(w.x);
-        if (x === gx) continue;
-        let y: number;
-        if (x < gx) y = Math.round(w.lane * S + (fbm(w.x * 0.2, w.lane * 3 + t * 0.8, 2) - 0.5) * S * 2.4);
-        else y = Math.round(w.lane * S + wave(x, t));
-        const raw = x < gx;
-        api.put(x, y, media[w.g], raw ? 0.55 : 1, w.red && !raw ? INK.RED : raw ? INK.DIM : INK.BONE);
-      }
     };
   },
 };
@@ -1124,224 +769,362 @@ export const frontier: Program = {
   },
 };
 
-/* -------------------------------------------------------- 織 weave ------ */
+/* ------------------------------------------------------- 織 threads ----- */
+
+// loom's mark, the knot (design/logo/knot.svg in loom), on its 32 grid: the thread comes in along the
+// line, rises into a loop and falls back across itself. Two strokes, the falling one drawn second, so it
+// passes over the rising one as the mark has it.
+const KNOT: [number, number][][] = (() => {
+  type P = [number, number];
+  const curve = (out: P[], a: P, b: P, c: P, d: P) => {
+    for (let i = 1; i <= 20; i++) {
+      const s = i / 20;
+      const u = 1 - s;
+      out.push([
+        u * u * u * a[0] + 3 * u * u * s * b[0] + 3 * u * s * s * c[0] + s * s * s * d[0],
+        u * u * u * a[1] + 3 * u * u * s * b[1] + 3 * u * s * s * c[1] + s * s * s * d[1],
+      ]);
+    }
+  };
+  const rise: P[] = [
+    [3, 24.5],
+    [12, 24.5],
+  ];
+  curve(rise, [12, 24.5], [19, 24.5], [22, 18.5], [22, 14]);
+  curve(rise, [22, 14], [22, 9.5], [19, 7], [16, 7]);
+  curve(rise, [16, 7], [13, 7], [10, 9.5], [10, 14]);
+  const fall: P[] = [[10, 14]];
+  curve(fall, [10, 14], [10, 19], [13.5, 24.5], [20, 24.5]);
+  fall.push([29, 24.5]);
+  return [rise, fall];
+})();
 
 /*
- * loom: agents at their looms, each on a loom of its own. The warp hangs from
- * the top in ︴, and the agent throws its shuttle, 使, across it a pick at a
- * time, weaving its cloth up from the bottom in 〜 and ︴, each loom in its own
- * weave and at its own pace. What the agent does on a pick is written into that
- * row before the shuttle gets there — 読 read, 書 write, 探 search, 見 browse,
- * 記 note, 試 test — faint until it's done, so the cloth is the record. A risky
- * action, 消 delete or 送 send, stops the shuttle short and waits in red until
- * it's allowed, after a beat or at once on a click. A finished cloth fades and
- * that loom starts on the next.
+ * loom: each agent is a thread, as loom draws them, and the threads run across
+ * the band, crossing over and under one another. They come in from the left as
+ * one cord and come apart, then each moves with what its agent is doing: a slow
+ * wave at rest, a loop running along it while it thinks, a quick wave carrying
+ * 書 while it writes, a coil sliding along with its tool at the middle (読 探 見
+ * 試 記) while it works. One that needs you ties loom's knot in red, with what it
+ * wants to do beside it (消 delete, 送 send), and tugs now and then until it's
+ * allowed, after a while or at once on a click; then it pulls taut with a snap
+ * and goes back to rest. Now and then one sags, dozing until its routine, and
+ * one hands a strand down to the next. A pointer passing over a thread plucks it.
  */
-export const weave: Program = {
-  glyphs: () => ["使", "読", "書", "探", "見", "記", "試", "消", "送", "・"],
+export const threads: Program = {
+  glyphs: () => ["書", "読", "探", "見", "試", "記", "消", "送", "・"],
   create(api) {
     const { cols, rows } = api;
-    const shuttle = api.g("使");
-    const safe = ["読", "書", "探", "見", "記", "試"].map((s) => api.g(s));
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const writeG = api.g("書");
+    const tools = ["読", "探", "見", "試", "記"].map((s) => api.g(s));
     const risky = ["消", "送"].map((s) => api.g(s));
     const dot = api.g("・");
-    const warpG = flowGlyph(api, Math.PI / 2);
-    const weftG = flowGlyph(api, 0);
-    // on a narrow screen the words sit below, so the looms span the width up top; on a wide one
-    // they stand clear of the words on the left
-    const narrow = cols < 50;
-    const x0 = Math.floor(cols * (narrow ? 0.06 : cols < 96 ? 0.6 : 0.48));
-    const x1 = Math.ceil(cols * (narrow ? 0.94 : 0.95));
-    const top = Math.round(rows * (narrow ? 0.04 : 0.08));
-    const bottom = Math.round(rows * (narrow ? 0.56 : 0.9));
-    const H = bottom - top;
-    const GAP = 2; // between looms: where a shuttle rests between throws
-    const n = Math.max(1, Math.round((x1 - x0 + GAP) / ((narrow ? 9 : 11) + GAP)));
-    const W = Math.max(4, Math.floor((x1 - x0 + GAP) / n) - GAP);
-    const REST = 0.45; // at the selvedge, the beat-up
-    const FADE = 2.6;
-
-    // whether the warp lies over the weft, cell by cell: twill, twill the other way, herringbone, basket
-    const weaves: ((x: number, y: number) => boolean)[] = [
-      (x, y) => ((x + y) & 3) < 2,
-      (x, y) => ((x - y) & 3) < 2,
-      (x, y) => (((x >> 2) & 1 ? x - y : x + y) & 3) < 2,
-      (x, y) => (((x >> 1) + (y >> 1)) & 1) === 0,
-    ];
+    // on a narrow screen the words sit below, so the threads take the top of the band
+    const narrow = cols < 60;
+    const top = rows * (narrow ? 0.1 : 0.24);
+    const bottom = rows * (narrow ? 0.52 : 0.78);
+    const n = narrow ? 5 : 6;
+    const mid = (top + bottom) / 2;
+    const KS = narrow ? 0.3 : 0.44; // the knot's cells per unit of the mark's grid
     const pickOf = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-
-    type Loom = {
-      x: number;
-      pattern: number;
-      v: number; // the shuttle's speed, cells a second
-      length: number; // rows this cloth runs to
-      woven: number;
-      cloth: Int16Array; // an action woven into a cell, or -1 for the weave itself
-      dir: number;
-      pos: number; // the shuttle, from -1 (resting left) to W (resting right)
-      act: number; // where this pick's action goes, or -1
-      actG: number;
-      ask: boolean; // the action waits to be allowed
-      wait: number;
-      rest: number;
-      beat: number; // since the last row was beaten up
-      fade: number; // counts up once the cloth is finished
+    const env = (x: number) => Math.pow(Math.max(0, Math.sin((Math.PI * (x + 0.5)) / cols)), 0.6);
+    const easeOut = (x: number) => 1 - Math.pow(1 - clamp(x), 3);
+    // eases out past the end a little and comes back, as a cord does when it springs apart
+    const easeBack = (x: number) => {
+      const c = clamp(x) - 1;
+      return 1 + 2.2 * c * c * c + 1.2 * c * c;
     };
 
-    const begin = (l: Loom) => {
-      l.pattern = Math.floor(Math.random() * weaves.length);
-      l.v = 7 + Math.random() * 7;
-      l.length = Math.round(H * (0.5 + 0.4 * Math.random()));
-      l.woven = 0;
-      l.cloth.fill(-1);
-      l.fade = 0;
-      l.rest = 0.4 + Math.random() * 1.2;
-      l.act = -1;
-      l.ask = false;
-      l.wait = 0;
+    type State = "idle" | "think" | "write" | "tool" | "wait" | "snap" | "doze";
+    type Thread = {
+      lane: number;
+      ph: number;
+      k: number; // the resting wave's number, radians a cell
+      state: State;
+      left: number; // seconds left in this state
+      // how much of each motion shows, eased toward what the state wants
+      w: { idle: number; think: number; write: number; tool: number; knot: number; doze: number; lit: number };
+      at: number; // where along the thread the loop, the coil or the knot is
+      g: number; // the tool or the action it asks about
+      tugAt: number;
+      snapAt: number;
+      pluckAt: number;
+      pluckX: number;
+      ys: Float32Array; // where it ran last frame, a row for each column
     };
-    const pick = (l: Loom) => {
-      l.dir = l.pos >= W ? -1 : 1;
-      l.act = -1;
-      l.ask = false;
-      if (Math.random() < 0.4) {
-        l.act = Math.floor(Math.random() * W);
-        l.ask = Math.random() < 0.15;
-        l.actG = l.ask ? pickOf(risky) : pickOf(safe);
+    const threadsOf: Thread[] = Array.from({ length: n }, (_, i) => ({
+      lane: top + ((i + 0.5) / n) * (bottom - top) + (Math.random() - 0.5) * 0.8,
+      ph: Math.random() * Math.PI * 2,
+      k: (Math.PI * 2) / (26 + Math.random() * 18),
+      state: "idle",
+      left: 0.5 + Math.random() * 3,
+      w: { idle: 1, think: 0, write: 0, tool: 0, knot: 0, doze: 0, lit: 0 },
+      at: 0,
+      g: -1,
+      tugAt: -9,
+      snapAt: -9,
+      pluckAt: -9,
+      pluckX: 0,
+      ys: new Float32Array(cols).fill(mid),
+    }));
+    // the still frame shows one thread busy at each thing
+    if (still) {
+      const show: State[] = ["write", "wait", "tool", "idle", "think", "doze"];
+      threadsOf.forEach((th, i) => begin(th, show[i % show.length]));
+      for (const th of threadsOf) for (const key of Object.keys(th.w) as (keyof Thread["w"])[]) th.w[key] = want(th, key);
+    }
+
+    function begin(th: Thread, s: State) {
+      th.state = s;
+      th.left =
+        s === "idle" ? 3 + Math.random() * 5 : s === "think" ? 2.5 + Math.random() * 2 : s === "write" ? 2.5 + Math.random() * 3 : s === "tool" ? 2 + Math.random() * 2.5 : s === "wait" ? 3.2 + Math.random() * 2.4 : s === "snap" ? 0.8 : 4 + Math.random() * 3;
+      if (s === "think") th.at = cols * (0.08 + Math.random() * 0.4);
+      if (s === "tool") {
+        th.at = cols * (0.12 + Math.random() * 0.45);
+        th.g = pickOf(tools);
+      }
+      if (s === "wait") {
+        // the knot ties off to one side, clear of the words in the middle
+        const side = narrow ? 0.2 + Math.random() * 0.6 : Math.random() < 0.5 ? 0.12 + Math.random() * 0.16 : 0.72 + Math.random() * 0.16;
+        th.at = cols * side;
+        th.g = pickOf(risky);
+        th.tugAt = -9;
+      }
+    }
+    function want(th: Thread, key: keyof Thread["w"]) {
+      const s = th.state;
+      if (key === "idle") return s === "wait" ? 0.25 : s === "doze" ? 0.5 : 1;
+      if (key === "think") return s === "think" ? 1 : 0;
+      if (key === "write") return s === "write" ? 1 : 0;
+      if (key === "tool") return s === "tool" ? 1 : 0;
+      if (key === "knot") return s === "wait" ? 1 : 0;
+      if (key === "doze") return s === "doze" ? 1 : 0;
+      return s === "idle" || s === "doze" ? 0 : 1; // lit: brighter while it works
+    }
+    function next(th: Thread, waiting: number) {
+      const r = Math.random();
+      if (th.state !== "idle") return begin(th, "idle");
+      if (r < 0.28) begin(th, "think");
+      else if (r < 0.52) begin(th, "write");
+      else if (r < 0.76) begin(th, "tool");
+      else if (r < 0.9 && waiting < (narrow ? 1 : 2)) begin(th, "wait");
+      else begin(th, "doze");
+    }
+
+    // a strand handed from one thread down to the next
+    let hand = { from: -1, x: 0, at: -9 };
+    let handNext = 4 + Math.random() * 6;
+
+    // what's been drawn where this frame, by how far forward: threads cross over and under one another
+    const depth = new Float32Array(cols * rows);
+    const put = (x: number, y: number, g: number, a: number, ink: number, d: number) => {
+      const cx = Math.round(x);
+      const cy = Math.round(y);
+      if (cx < 0 || cy < 0 || cx >= cols || cy >= rows || a <= 0.02) return;
+      const i = cy * cols + cx;
+      if (d < depth[i]) return;
+      depth[i] = d;
+      api.put(cx, cy, g, Math.min(1, a), ink);
+    };
+    // a polyline in cells, in wave strokes along its own direction, a cell at a time
+    const trace = (pts: [number, number][], a: (x: number) => number, ink: number, d: (x: number) => number) => {
+      let lx = NaN;
+      let ly = NaN;
+      for (let j = 1; j < pts.length; j++) {
+        const [x0, y0] = pts[j - 1];
+        const [x1, y1] = pts[j];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const g = flowGlyph(api, Math.atan2(y1 - y0, x1 - x0));
+        for (let s = 0, steps = Math.max(1, Math.ceil(len / 0.4)); s <= steps; s++) {
+          const x = x0 + ((x1 - x0) * s) / steps;
+          const y = y0 + ((y1 - y0) * s) / steps;
+          const cx = Math.round(x);
+          const cy = Math.round(y);
+          if (cx === lx && cy === ly) continue;
+          // a step to the next row and column is a slope however gentle the line: ノ or ヽ, so a
+          // thread rising slowly reads as one line rather than a stair of dashes
+          const step = cx !== lx && cy !== ly && lx === lx ? flowGlyph(api, Math.atan2(cy - ly, cx - lx)) : g;
+          lx = cx;
+          ly = cy;
+          put(cx, cy, step, a(x), ink, d(x));
+        }
       }
     };
 
-    const looms: Loom[] = Array.from({ length: n }, (_, k) => {
-      const l: Loom = {
-        x: x0 + k * (W + GAP),
-        pattern: 0,
-        v: 0,
-        length: 0,
-        woven: 0,
-        cloth: new Int16Array(W * H).fill(-1),
-        dir: 1,
-        pos: Math.random() < 0.5 ? -1 : W,
-        act: -1,
-        actG: -1,
-        ask: false,
-        wait: 0,
-        rest: 0,
-        beat: 9,
-        fade: 0,
-      };
-      begin(l);
-      // already partway through, so the first frame (and a still one) shows the looms at work
-      l.woven = Math.floor(l.length * (0.15 + 0.75 * Math.random()));
-      for (let r = 0; r < l.woven; r++) {
-        if (Math.random() < 0.4) l.cloth[r * W + Math.floor(Math.random() * W)] = pickOf(safe);
-      }
-      return l;
-    });
-
-    const step = (l: Loom, dt: number) => {
-      l.beat += dt;
-      if (l.woven >= l.length) {
-        l.fade += dt;
-        if (l.fade > FADE) begin(l);
-        return;
-      }
-      if (l.rest > 0) {
-        l.rest -= dt;
-        if (l.rest <= 0) pick(l);
-        return;
-      }
-      if (l.wait > 0) {
-        l.wait -= dt;
-        if (l.wait <= 0) l.ask = false;
-        return;
-      }
-      const next = l.pos + l.dir * l.v * dt;
-      // a risky action stops the shuttle a cell short of it
-      const stop = l.act - l.dir;
-      if (l.ask && (l.dir > 0 ? l.pos < stop && next >= stop : l.pos > stop && next <= stop)) {
-        l.pos = stop;
-        l.wait = 1.8 + Math.random() * 1.6;
-        return;
-      }
-      l.pos = next;
-      if (l.dir > 0 ? l.pos >= W : l.pos <= -1) {
-        l.pos = l.dir > 0 ? W : -1;
-        if (l.act >= 0) l.cloth[l.woven * W + l.act] = l.actG;
-        l.act = -1;
-        l.woven++;
-        l.beat = 0;
-        l.rest = REST;
-      }
-    };
-
+    let t0 = -1;
     let last = -1;
     return (t) => {
+      if (t0 < 0) t0 = t;
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
       last = t;
-      // a click allows every action that's waiting
-      if (api.taps.length) {
-        api.taps.length = 0;
-        for (const l of looms) if (l.wait > 0) l.wait = 1e-6;
+      const e = still ? 99 : t - t0;
+      // in together from the left as one cord, then apart into each thread's own lane
+      const head = cols * 1.2 * easeOut(e / 1.8) + 2;
+      const apart = easeBack((e - 0.9) / 1.5);
+      depth.fill(-1e9);
+
+      // a click allows every knot that's waiting, and plucks the thread nearest it
+      while (api.taps.length) {
+        const tap = api.taps.shift()!;
+        let best: Thread | null = null;
+        let bestD = 3;
+        for (const th of threadsOf) {
+          if (th.state === "wait") {
+            begin(th, "snap");
+            th.snapAt = t;
+          }
+          const dd = Math.abs(th.ys[clamp(Math.round(tap.x), 0, cols - 1)] - tap.y);
+          if (dd < bestD) {
+            best = th;
+            bestD = dd;
+          }
+        }
+        if (best && best.state !== "snap") {
+          best.pluckAt = t;
+          best.pluckX = tap.x;
+        }
+      }
+      // a pointer crossing a thread plucks it
+      const pt = api.pointer;
+      if (pt.on && !still) {
+        const px = clamp(Math.round(pt.x), 0, cols - 1);
+        for (const th of threadsOf) {
+          if (t - th.pluckAt > 0.7 && Math.abs(th.ys[px] - pt.y) < 0.9) {
+            th.pluckAt = t;
+            th.pluckX = pt.x;
+          }
+        }
       }
 
+      if (!still && e > 2.4) {
+        let waiting = 0;
+        for (const th of threadsOf) if (th.state === "wait") waiting++;
+        for (const th of threadsOf) {
+          th.left -= dt;
+          if (th.left <= 0) {
+            if (th.state === "wait") th.snapAt = t;
+            if (th.state === "wait") begin(th, "snap");
+            else next(th, waiting);
+          }
+          if (th.state === "think") th.at += cols * 0.16 * dt;
+          if (th.state === "tool") th.at += 4.5 * dt;
+          if (th.state === "wait" && t - th.tugAt > 3.9) th.tugAt = t;
+          for (const key of Object.keys(th.w) as (keyof Thread["w"])[]) {
+            th.w[key] += (want(th, key) - th.w[key]) * (1 - Math.exp(-dt * (key === "knot" ? 5 : 3)));
+          }
+        }
+        handNext -= dt;
+        if (handNext <= 0 && hand.from < 0) {
+          hand = { from: Math.floor(Math.random() * (n - 1)), x: cols * (narrow ? 0.5 : 0.62 + Math.random() * 0.25), at: t };
+          handNext = 7 + Math.random() * 8;
+        }
+      }
+
+      // a faint dust of points between the threads
       for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) if (hash(x, y, 61) > 0.988) api.put(x, y, dot, 0.08, INK.DIM);
+        for (let x = 0; x < cols; x++) if (hash(x, y, 67) > 0.989) api.put(x, y, dot, 0.07, INK.DIM);
       }
 
-      for (const l of looms) {
-        step(l, dt);
-        const fadeA = 1 - smooth(0.4, FADE, l.fade);
-        const fell = bottom - 1 - l.woven; // the row being woven
-        const done = l.woven >= l.length;
+      threadsOf.forEach((th, i) => {
+        const w = th.w;
+        const lane = mid + (th.lane - mid) * apart;
+        const tug = Math.exp(-6 * Math.max(0, t - th.tugAt));
+        const snapT = t - th.snapAt;
+        const pluckT = t - th.pluckAt;
+        const sag = (bottom - top) * 0.12;
+        const amp = (narrow ? 1.1 : 1.7) + 0.45 * (i % 3);
+        const drift = t * 0.5 * (1 - 0.7 * w.doze);
+        // where it runs, column by column
+        for (let x = 0; x < cols; x++) {
+          const en = env(x);
+          let y = lane;
+          // two slow waves of its own, so it wanders and crosses the threads beside it
+          const rest = Math.sin(x * th.k + th.ph - drift) + 0.55 * Math.sin(x * th.k * 0.43 + th.ph * 1.7 - drift * 0.46);
+          y += amp * w.idle * (1 - 0.6 * tug) * en * rest;
+          y += 1.3 * w.write * en * Math.sin(x * 0.7 - t * 3.2 + th.ph);
+          y += sag * w.doze * Math.sin((Math.PI * (x + 0.5)) / cols);
+          if (w.tool > 0.01) {
+            const off = x - th.at;
+            y += 1.1 * w.tool * Math.exp(-((off / 4.5) ** 2)) * Math.sin(off * 1.9 - t * 7);
+          }
+          if (snapT < 1.2) y += 1.6 * Math.exp(-5 * snapT) * Math.sin(28 * snapT) * en;
+          if (pluckT < 1.6) y += 1.2 * Math.exp(-3.2 * pluckT) * Math.sin(18 * pluckT) * Math.exp(-(((x - th.pluckX) / 7) ** 2));
+          th.ys[x] = y;
+        }
 
-        // the warp, fed down from the top, its threads parted into the shed just above the fell;
-        // while a finished cloth fades the warp comes back down through it
-        const reach = done ? bottom : fell;
-        for (let y = top; y < reach; y++) {
-          const shed = done ? 0 : 1 - smooth(1, 6, fell - y);
-          const under = y >= fell ? 1 - fadeA : 1;
-          for (let c = 0; c < W; c += 2) {
-            const up = ((c >> 1) + l.woven) & 1;
-            const feed = 0.75 + 0.25 * Math.sin(y * 0.45 - t * 2.2 + c * 0.7);
-            const a = (0.26 + shed * (up ? 0.3 : -0.12)) * feed * smooth(top - 1, top + 5, y) * under;
-            if (a > 0.03) api.put(l.x + c, y, warpG, a, INK.BONE);
+        const lit = 0.38 + 0.4 * w.lit - 0.16 * w.doze;
+        const ink = w.doze > 0.5 ? INK.DIM : INK.BONE;
+        const d = (x: number) => Math.sin(x * 0.045 + i * 2.1 + th.ph) + (th.state === "wait" ? 2 : 0);
+        const alpha = (x: number) => lit * (0.35 + 0.65 * env(x)) * smooth(head, head - 8, x);
+
+        // the knot takes the place of the line where it's tied
+        const S = KS * w.knot * (1 - 0.18 * tug);
+        const ka = w.knot > 0.04 ? th.at + (3 - 16) * S : cols + 1;
+        const kb = w.knot > 0.04 ? th.at + (29 - 16) * S : cols + 1;
+        const end = Math.min(cols - 1, Math.floor(head));
+        const left: [number, number][] = [];
+        const right: [number, number][] = [];
+        for (let x = 0; x <= end; x++) {
+          if (x <= ka) left.push([x, th.ys[x]]);
+          else if (x >= kb) right.push([x, th.ys[x]]);
+        }
+        if (left.length > 1) trace(left, alpha, ink, d);
+        if (right.length > 1) trace(right, alpha, ink, d);
+
+        if (w.knot > 0.04 && th.at < head) {
+          const yl = th.ys[clamp(Math.round(th.at), 0, cols - 1)];
+          const ka2 = clamp(Math.round(ka), 0, cols - 1);
+          const kb2 = clamp(Math.round(kb), 0, cols - 1);
+          for (const stroke of KNOT) {
+            // the knot's ends meet the thread where it leaves off and takes up again
+            const pts = stroke.map(([u, v]) => {
+              const along = (u - 3) / 26;
+              const base = th.ys[ka2] + (th.ys[kb2] - th.ys[ka2]) * along - yl;
+              return [th.at + (u - 16) * S, yl + base + (v - 24.5) * S] as [number, number];
+            });
+            trace(pts, () => 0.7 + 0.3 * w.knot, INK.RED, () => 5);
+          }
+          const pulse = 0.65 + 0.35 * Math.max(tug, 0.5 + 0.5 * Math.sin(t * 4));
+          put(th.at + 0.2 * S, yl - 17.5 * S - 1.4, th.g, pulse * w.knot, INK.RED, 6);
+        }
+
+        // a loop running along it while it thinks
+        if (w.think > 0.04 && th.at < head) {
+          const r = 1.5 * w.think;
+          const yl = th.ys[clamp(Math.round(th.at), 0, cols - 1)];
+          const loop: [number, number][] = [];
+          for (let s = 0; s <= 24; s++) {
+            const a = Math.PI / 2 + (s / 24) * Math.PI * 2;
+            loop.push([th.at + Math.cos(a) * r * 1.15, yl - r + Math.sin(a) * r]);
+          }
+          trace(loop, () => 0.85 * w.think, INK.BONE, () => 4);
+        }
+        // 書 carried along the quick wave while it writes
+        if (w.write > 0.3) {
+          for (let j = 0; j < 2; j++) {
+            const x = (t * 7 + j * cols * 0.5 + th.ph * 9) % cols;
+            if (x < head) put(x, th.ys[Math.floor(x)], writeG, 0.9 * w.write * env(x), INK.BONE, 4);
           }
         }
+        // the tool at the middle of its coil
+        if (w.tool > 0.3 && th.at < cols && th.at < head) put(th.at, th.ys[clamp(Math.round(th.at), 0, cols - 1)] - 1.6, th.g, 0.9 * w.tool, INK.BONE, 4);
+      });
 
-        // the cloth, catching the light as it moves across
-        if (fadeA > 0.45) {
-          for (let r = 0; r < l.woven; r++) {
-            const y = bottom - 1 - r;
-            const fresh = r === l.woven - 1 ? 1 - smooth(0, 0.5, l.beat) : 0;
-            for (let c = 0; c < W; c++) {
-              const x = l.x + c;
-              const g = l.cloth[r * W + c];
-              if (g >= 0) {
-                api.put(x, y, g, Math.min(1, 0.85 + fresh) * fadeA, INK.BONE);
-                continue;
-              }
-              const s = Math.sin(x * 0.16 + y * 0.3 - t * 0.9);
-              const sheen = 0.8 + 0.5 * (s > 0 ? s * s * s : 0);
-              const over = weaves[l.pattern](c, r);
-              api.put(x, y, over ? warpG : weftG, Math.min(1, (over ? 0.36 : 0.22) * sheen + 0.4 * fresh) * fadeA, INK.BONE);
-            }
-          }
+      // the strand handed down, from one thread's line to the next one's
+      if (hand.from >= 0) {
+        const u = (t - hand.at) / 1.2;
+        if (u >= 1) {
+          const to = threadsOf[hand.from + 1];
+          if (to.state === "idle") begin(to, "write");
+          hand.from = -1;
+        } else {
+          const x = Math.round(hand.x);
+          const y0 = threadsOf[hand.from].ys[x];
+          const y1 = threadsOf[hand.from + 1].ys[x];
+          const yh = y0 + (y1 - y0) * smooth(0, 1, u);
+          for (let j = 0; j < 3; j++) put(x, yh - j, flowGlyph(api, Math.PI / 2), 0.85 * (1 - j / 3), INK.BONE, 4);
         }
-        if (done) continue;
-
-        // this pick: the weft laid behind the shuttle, and its action written in ahead of it
-        const sx = Math.round(l.pos);
-        for (let c = 0; c < W; c++) {
-          const behind = l.rest > 0 ? false : l.dir > 0 ? c < sx : c > sx;
-          if (behind) api.put(l.x + c, fell, weftG, 0.42, INK.BONE);
-        }
-        if (l.act >= 0) {
-          const waiting = l.wait > 0 && l.ask;
-          const passed = l.dir > 0 ? sx > l.act : sx < l.act;
-          if (waiting) api.put(l.x + l.act, fell, l.actG, 0.75 + 0.25 * Math.sin(t * 5), INK.RED);
-          else api.put(l.x + l.act, fell, l.actG, passed ? 0.9 : 0.3, passed ? INK.BONE : INK.DIM);
-        }
-        api.put(l.x + sx, fell, shuttle, 1, INK.BONE);
       }
     };
   },
@@ -1441,115 +1224,6 @@ export const current: Program = {
   },
 };
 
-/* ------------------------------------------------------- 道 causeway ------ */
-
-const hatch: Spec[] = ["・", "ニ", "ミ", "彡", "云"];
-
-/*
- * The clouds-engraving plate: a sea of 雲 drifting left, cut like an engraving —
- * contour lines in katakana strokes, a lit rim on every billow — with causeways
- * of light laid diagonally across it and processions of 人 walking them upward.
- */
-export const clouds: Program = {
-  glyphs: () => [...hatch, "900:雲", "900:人", "一"],
-  create(api) {
-    const { cols, rows } = api;
-    const L = strokes(api);
-    const shade = hatch.map((h) => api.g(h));
-    const crest = api.g("900:雲");
-    const walker = api.g("900:人");
-    const path = api.g("一");
-    const slope = 0.58;
-    const cosA = 1 / Math.sqrt(1 + slope * slope);
-    const bands = [
-      { b: rows * 1.05 + cols * slope * 0.15, w: 1.7, speed: 1.1 },
-      { b: rows * 0.62 + cols * slope * 0.35, w: 1.0, speed: 0.8 },
-      { b: rows * 0.2 + cols * slope * 0.55, w: 0.75, speed: 0.6 },
-    ];
-    const n = cols * rows;
-    const dens = new Float32Array(n);
-
-    return (t) => {
-      const { glyph, alpha, ink } = api;
-      const drift = t * 0.04;
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const nx = x * 0.05 + drift;
-          const ny = y * 0.095;
-          const wx = fbm(nx * 0.7 + 5.2, ny * 0.7 + t * 0.01, 2);
-          const wy = fbm(nx * 0.7 + 1.3, ny * 0.7 + 7.7, 2);
-          dens[y * cols + x] = fbm(nx + wx * 1.6, ny + wy * 1.2 + 3.1, 3);
-        }
-      }
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const i = y * cols + x;
-          const c = dens[i];
-          let onBand = 0;
-          for (let k = 0; k < bands.length; k++) {
-            const dist = (y + 0.5 - (bands[k].b - slope * (x + 0.5))) * cosA;
-            if (Math.abs(dist) < bands[k].w) {
-              onBand = Math.abs(dist) > bands[k].w - 0.75 ? 2 : 1;
-              break;
-            }
-          }
-          const cloud = smooth(0.42, 0.5, c);
-          if (onBand && cloud < 0.6) {
-            glyph[i] = onBand === 2 ? L.up : path;
-            alpha[i] = onBand === 2 ? 0.95 : 0.3;
-            ink[i] = INK.BONE;
-            continue;
-          }
-          if (cloud < 0.05) continue;
-          const depth = clamp((c - 0.44) / 0.3);
-          const l = x > 0 ? dens[i - 1] : c;
-          const r = x < cols - 1 ? dens[i + 1] : c;
-          const u = y > 0 ? dens[i - cols] : c;
-          const d = y < rows - 1 ? dens[i + cols] : c;
-          const gx = r - l;
-          const gy = d - u;
-          const rim = clamp((c - u) * 9);
-          if (cloud < 0.95) {
-            // the billow's outline
-            glyph[i] = flowGlyph(api, Math.atan2(gy, gx) + Math.PI / 2);
-            alpha[i] = 0.55 + 0.4 * rim;
-          } else if (rim > 0.45 && depth < 0.45) {
-            glyph[i] = crest;
-            alpha[i] = 0.5 + 0.45 * rim;
-          } else if ((depth * 5) % 1 < 0.2 && Math.hypot(gx, gy) > 0.012) {
-            // engraved contour inside the billow
-            glyph[i] = flowGlyph(api, Math.atan2(gy, gx) + Math.PI / 2);
-            alpha[i] = 0.3 + 0.25 * (1 - depth);
-          } else {
-            glyph[i] = shade[Math.min(shade.length - 1, Math.floor(depth * shade.length))];
-            alpha[i] = 0.1 + 0.32 * (1 - depth * 0.6) + 0.2 * rim;
-          }
-          ink[i] = INK.BONE;
-        }
-      }
-      // processions, walking up the causeways
-      for (const band of bands) {
-        const xStart = Math.max(0, (band.b - rows) / slope);
-        const xEnd = Math.min(cols, band.b / slope);
-        if (xEnd <= xStart) continue;
-        const len = (xEnd - xStart) / cosA;
-        const count = Math.floor(len / 3.2);
-        for (let j = 0; j < count; j++) {
-          if (hash(j, Math.round(band.b)) > 0.82) continue;
-          const s = (((j * 3.2 + hash(j, 9) * 1.4 + t * band.speed) % len) + len) % len;
-          const x = xStart + s * cosA;
-          const y = band.b - slope * x;
-          const xi = Math.floor(x);
-          const yi = Math.floor(y - 0.5);
-          if (xi < 0 || yi < 0 || xi >= cols || yi >= rows) continue;
-          if (dens[yi * cols + xi] > 0.47) continue;
-          api.put(xi, yi, walker, 1, INK.BONE);
-        }
-      }
-    };
-  },
-};
-
 /* --------------------------------------------------- big kanji in kanji --- */
 
 /*
@@ -1602,331 +1276,6 @@ export const kanji: Program<{ ch: string; fill: string }> = {
             ink[i] = near ? INK.RED : INK.DIM;
           }
         }
-      }
-    };
-  },
-};
-
-/* ----------------------------------------------------- 層 strata ------ */
-
-/*
- * Armature as the stratum it is: four bands of their own kanji — 草 the mods on
- * top, 基 the seam in red, 土 the loaders, 盤 the bedrock. At the left edge the
- * bands lie level, where the page labels them; further right they start to flow,
- * edged in the strokes of their own slope, with a swell running through each.
- */
-// band centres as fractions of the plate's height; the Minecraft page sets its labels on these
-const STRATA = [0.16, 0.4, 0.63, 0.86];
-
-export const strata: Program = {
-  glyphs: () => ["草", "基", "土", "盤", "・"],
-  create(api) {
-    const { cols, rows } = api;
-    const bands = [
-      { g: api.g("草"), a: 0.5, c: INK.BONE },
-      { g: api.g("基"), a: 0.95, c: INK.RED },
-      { g: api.g("土"), a: 0.42, c: INK.BONE },
-      { g: api.g("盤"), a: 0.55, c: INK.BONE },
-    ];
-    const dot = api.g("・");
-    const half = Math.max(1, rows * 0.06);
-    const amp = rows * 0.11;
-
-    return (t) => {
-      for (let x = 0; x < cols; x++) {
-        const ramp = smooth(cols * 0.02, cols * 0.34, x);
-        for (let i = 0; i < bands.length; i++) {
-          const b = bands[i];
-          const at = (xx: number) =>
-            STRATA[i] * rows + ramp * amp * (Math.sin(xx * 0.07 + t * 0.45 + i * 0.9) + 0.4 * Math.sin(xx * 0.16 - t * 0.3 + i));
-          const cy = at(x);
-          const slope = at(x + 0.5) - at(x - 0.5);
-          const edge = flowGlyph(api, Math.atan2(slope, 1));
-          const thick = half * (1 + ramp * 0.45 * Math.sin(x * 0.11 - t * 0.6 + i * 2));
-          const top = Math.round(cy - thick);
-          const bot = Math.round(cy + thick);
-          for (let y = top; y <= bot; y++) {
-            if (y < 0 || y >= rows) continue;
-            const swell = 0.5 + 0.5 * Math.sin(x * 0.22 - t * (i === 1 ? 2.6 : 1.2) + y * 0.4);
-            const rim = y === top || y === bot;
-            if (rim && Math.abs(slope) > 0.22) api.put(x, y, edge, b.a * (0.55 + 0.45 * swell), b.c);
-            else api.put(x, y, b.g, b.a * (rim ? 0.35 : 1) * (0.45 + 0.55 * swell), b.c);
-          }
-        }
-        if (hash(x, 7) > 0.7) {
-          const y = Math.floor(hash(x, 8) * rows);
-          api.put(x, y, dot, 0.07, INK.DIM);
-        }
-      }
-    };
-  },
-};
-
-/* ---------------------------------------------------- 律 quest graph ------ */
-
-/*
- * A quest line as Tenet keeps it: nodes as bracketed kanji — 章 the start, 任 a
- * task, 条 a condition, 報 a reward — and the occasional 墓, a deleted node
- * lingering as a tombstone until restored. Edges are S-curves, each cell the
- * stroke of the curve's own slope; current runs along them all the time, and a
- * completion front sweeps the line from start to reward, then the line resets.
- */
-export const quests: Program = {
-  glyphs: () => ["任", "報", "条", "章", "墓", "【", "】", "・"],
-  create(api) {
-    const { cols, rows } = api;
-    const open = api.g("【");
-    const close = api.g("】");
-    const dot = api.g("・");
-    const grave = api.g("墓");
-    const kinds = { start: api.g("章"), task: api.g("任"), cond: api.g("条"), reward: api.g("報") };
-
-    const colW = cols < 40 ? 8 : cols < 60 ? 11 : 15;
-    const C = Math.max(3, Math.min(7, Math.floor((cols - 4) / colW) + 1));
-    const left = Math.floor((cols - (C - 1) * colW) / 2);
-    type Node = { x: number; y: number; base: number; col: number; g: number; dead: boolean };
-    const nodes: Node[] = [];
-    const byCol: Node[][] = [];
-    for (let c = 0; c < C; c++) {
-      const n = c === 0 || c === C - 1 ? 1 : 2 + Math.floor(hash(c, 1) * 1.9);
-      const top = Math.round(rows * 0.14);
-      const span = rows - 2 * top;
-      // the whole line drifts on a slow wave, so the graph reads as one current
-      const sway = Math.sin(c * 0.9) * rows * 0.12;
-      const list: Node[] = [];
-      for (let k = 0; k < n; k++) {
-        const base = n === 1 ? top + span / 2 : top + (span * (k + 0.5)) / n;
-        const y = Math.max(1, Math.min(rows - 2, Math.round(base + sway * (n === 1 ? 0.4 : 1) + (hash(c, k, 2) - 0.5) * 3)));
-        const r = hash(c, k, 3);
-        const dead = c > 0 && c < C - 1 && n > 2 && hash(c, k, 4) > 0.82;
-        const g =
-          c === 0 ? kinds.start : c === C - 1 ? kinds.reward : r < 0.58 ? kinds.task : r < 0.8 ? kinds.cond : kinds.reward;
-        const node = { x: left + c * colW, y, base: y, col: c, g, dead };
-        list.push(node);
-        nodes.push(node);
-      }
-      byCol.push(list);
-    }
-
-    // an edge is a cubic with level tangents at both ends: out of one node, into the next
-    type Cell = { x: number; y: number; g: number };
-    const trace = (a: Node, b: Node) => {
-      const x0 = a.x + 2;
-      const x1 = b.x - 2;
-      const y0 = a.y;
-      const y1 = b.y;
-      const mx = (x1 - x0) * 0.5;
-      const cells: Cell[] = [];
-      const steps = Math.max(8, (Math.abs(x1 - x0) + Math.abs(y1 - y0)) * 3);
-      for (let i = 0; i <= steps; i++) {
-        const u = i / steps;
-        const v = 1 - u;
-        const x = v * v * v * x0 + 3 * v * v * u * (x0 + mx) + 3 * v * u * u * (x1 - mx) + u * u * u * x1;
-        const y = v * v * v * y0 + 3 * v * v * u * y0 + 3 * v * u * u * y1 + u * u * u * y1;
-        const dx = 3 * v * v * mx + 6 * v * u * (x1 - x0 - 2 * mx) + 3 * u * u * mx;
-        const dy = 6 * v * u * (y1 - y0);
-        const cx = Math.round(x);
-        const cy = Math.round(y);
-        const last = cells[cells.length - 1];
-        if (last && last.x === cx && last.y === cy) continue;
-        cells.push({ x: cx, y: cy, g: flowGlyph(api, Math.atan2(dy, dx)) });
-      }
-      return cells;
-    };
-    type Edge = { a: Node; b: Node; col: number; dead: boolean };
-    const edges: Edge[] = [];
-    const link = (a: Node, b: Node) => edges.push({ a, b, col: a.col, dead: a.dead || b.dead });
-    for (let c = 0; c < C - 1; c++) {
-      const next = byCol[c + 1];
-      const fed = new Set<Node>();
-      for (const a of byCol[c]) {
-        const sorted = [...next].sort((p, q) => Math.abs(p.y - a.y) - Math.abs(q.y - a.y));
-        link(a, sorted[0]);
-        fed.add(sorted[0]);
-        if (sorted[1] && hash(a.x, a.y, 5) > 0.45) {
-          link(a, sorted[1]);
-          fed.add(sorted[1]);
-        }
-      }
-      for (const b of next) {
-        if (fed.has(b)) continue;
-        const nearest = [...byCol[c]].sort((p, q) => Math.abs(p.y - b.y) - Math.abs(q.y - b.y))[0];
-        link(nearest, b);
-      }
-    }
-
-    const STEP = 1.3;
-    const period = C * STEP + 2.6;
-
-    return (t) => {
-      const tt = t % period;
-      // the whole graph breathes on a slow wave running from start to reward
-      for (const nd of nodes) {
-        nd.y = Math.max(1, Math.min(rows - 2, Math.round(nd.base + Math.sin(t * 0.35 - nd.col * 0.7) * 1.4)));
-      }
-
-      for (const e of edges) {
-        const cells = trace(e.a, e.b);
-        const f = clamp((tt - (e.col + 1) * STEP) / STEP);
-        const head = Math.floor(f * cells.length);
-        cells.forEach(({ x, y, g }, i) => {
-          if (e.dead) {
-            if (i % 3 === 0) api.put(x, y, dot, 0.18, INK.DIM);
-            return;
-          }
-          // the current: a soft swell travelling down every edge, always
-          const swell = 0.5 + 0.5 * Math.sin(i * 0.45 - t * 3.2);
-          if (i < head) api.put(x, y, g, 0.55 + 0.45 * swell, INK.BONE);
-          else if (i <= head + 1 && f > 0 && f < 1) api.put(x, y, g, 1, INK.RED);
-          else api.put(x, y, g, 0.12 + 0.18 * swell, INK.DIM);
-        });
-      }
-
-      for (const nd of nodes) {
-        const start = (nd.col + 1) * STEP;
-        const done = tt >= start + STEP * 0.6;
-        const live = tt >= start && !done;
-        if (nd.dead) {
-          api.put(nd.x - 1, nd.y, open, 0.2, INK.DIM);
-          api.put(nd.x, nd.y, grave, 0.38, INK.DIM);
-          api.put(nd.x + 1, nd.y, close, 0.2, INK.DIM);
-          continue;
-        }
-        const blink = live && Math.floor(t * 6) % 2 === 0;
-        const a = done || live ? 1 : 0.4;
-        const c = live ? INK.RED : done ? INK.BONE : INK.DIM;
-        api.put(nd.x - 1, nd.y, open, blink ? 0.4 : a, c);
-        api.put(nd.x, nd.y, nd.g, a, c);
-        api.put(nd.x + 1, nd.y, close, blink ? 0.4 : a, c);
-      }
-    };
-  },
-};
-
-/* ------------------------------------------------------- 星 stars ------ */
-
-/*
- * Stellar, the developer suite: a constellation across a night of faint dust.
- * Every star is 星, the lines between them run in wave strokes, and light
- * travels the chain from one star to the next, each flaring as it arrives. A
- * river of dust crosses the sky behind. One star is red.
- */
-export const stars: Program = {
-  glyphs: () => ["・", "丶", "星", "900:星"],
-  create(api) {
-    const { cols, rows } = api;
-    const N = cols * rows;
-    const dot = api.g("・");
-    const mote = api.g("丶");
-    const small = api.g("星");
-    const big = api.g("900:星");
-    const ray = strokes(api);
-
-    // the stars, strung along a loose S from one side of the sky to the other
-    const K = cols < 50 ? 5 : Math.min(9, Math.max(6, Math.round(cols / 16)));
-    const sx: number[] = [];
-    const sy: number[] = [];
-    for (let k = 0; k < K; k++) {
-      sx.push(Math.round(cols * (0.08 + (0.84 * k) / (K - 1) + (hash(k, 7) - 0.5) * 0.05)));
-      sy.push(Math.round(rows * (0.5 + 0.28 * Math.sin(k * 1.9 + 0.4) + (hash(k, 8) - 0.5) * 0.12)));
-    }
-    const red = Math.min(K - 1, 2);
-
-    // the chain, plus a spur off every third star; each line bows a little
-    const pairs: [number, number][] = [];
-    for (let k = 0; k + 1 < K; k++) pairs.push([k, k + 1]);
-    for (let k = 0; k + 2 < K; k += 3) pairs.push([k, k + 2]);
-    const edges = pairs.map(([a, b], e) => {
-      const [ax, ay, bx, by] = [sx[a], sy[a], sx[b], sy[b]];
-      const len = Math.hypot(bx - ax, by - ay);
-      const bend = (hash(e, 11) - 0.5) * len * 0.5;
-      const cx = (ax + bx) / 2 - ((by - ay) / len) * bend;
-      const cy = (ay + by) / 2 + ((bx - ax) / len) * bend;
-      const cells: { x: number; y: number; s: number; g: number }[] = [];
-      const seen = new Set<number>();
-      const steps = Math.ceil(len * 2.5);
-      for (let j = 0; j <= steps; j++) {
-        const s = j / steps;
-        const u = 1 - s;
-        const x = Math.round(u * u * ax + 2 * u * s * cx + s * s * bx);
-        const y = Math.round(u * u * ay + 2 * u * s * cy + s * s * by);
-        const nearStar =
-          Math.max(Math.abs(x - ax), Math.abs(y - ay)) < 2 || Math.max(Math.abs(x - bx), Math.abs(y - by)) < 2;
-        if (nearStar || x < 0 || y < 0 || x >= cols || y >= rows || seen.has(y * cols + x)) continue;
-        seen.add(y * cols + x);
-        const dx = 2 * u * (cx - ax) + 2 * s * (bx - cx);
-        const dy = 2 * u * (cy - ay) + 2 * s * (by - cy);
-        cells.push({ x, y, s, g: flowGlyph(api, Math.atan2(dy, dx)) });
-      }
-      return { a, cells };
-    });
-
-    // the dust: denser in a river that crosses the sky on a slant
-    const dust = new Float32Array(N);
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const across =
-          (y - rows * 0.15 - (x * rows * 0.7) / cols) / rows + (fbm(x * 0.05, y * 0.05, 3) - 0.5) * 0.5;
-        const band = Math.exp(-across * across * 30);
-        dust[y * cols + x] = hash(x, y, 3) < 0.012 + 0.14 * band ? 0.3 + band * 0.7 : -band;
-      }
-    }
-    // the river runs along its own slant
-    const riverGlyph = flowGlyph(api, Math.atan((rows * 0.7) / cols));
-
-    const cycle = K + 1.5;
-    return (t) => {
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const d = dust[y * cols + x];
-          if (d < 0) {
-            // between the motes, the river itself drifts along the band
-            if (d < -0.45 && fbm(x * 0.09 - t * 0.12, y * 0.09 + t * 0.05, 2) > 0.6) {
-              api.put(x, y, riverGlyph, -d * 0.16, INK.DIM);
-            }
-            continue;
-          }
-          if (!d) continue;
-          const h = hash(x, y, 5);
-          const tw = 0.5 + 0.5 * Math.sin(t * (0.5 + h * 1.6) + h * 40);
-          api.put(x, y, h < 0.82 ? dot : mote, (0.08 + 0.3 * tw) * d, INK.DIM);
-        }
-      }
-
-      // light runs the chain: at `u` it is on the line leaving star floor(u)
-      const u = (t * 0.42) % cycle;
-      for (const e of edges) {
-        const at = u - e.a;
-        for (const c of e.cells) {
-          // a head of light with a tail that trails it back towards the star it left
-          const lag = at - c.s;
-          const glow = at < 0 || at > 1.4 ? 0 : lag >= 0 ? Math.max(0, 1 - lag / 0.4) : Math.max(0, 1 + lag / 0.06);
-          api.put(c.x, c.y, c.g, 0.3 + 0.7 * glow, glow > 0.25 ? INK.BONE : INK.DIM);
-        }
-      }
-
-      for (let k = 0; k < K; k++) {
-        const flare = Math.max(0, 1 - Math.abs(u - k) * 1.6);
-        api.put(sx[k], sy[k], big, 0.78 + 0.22 * flare, k === red ? INK.RED : INK.BONE);
-        const r = 0.2 + 0.6 * flare;
-        api.put(sx[k] - 1, sy[k], ray.h, r, INK.DIM);
-        api.put(sx[k] + 1, sy[k], ray.h, r, INK.DIM);
-        api.put(sx[k], sy[k] - 1, ray.v, r, INK.DIM);
-        api.put(sx[k], sy[k] + 1, ray.v, r, INK.DIM);
-        // at the flare, the light reaches out on the diagonals too
-        if (flare > 0.2) {
-          api.put(sx[k] - 1, sy[k] - 1, ray.down, flare * 0.5, INK.DIM);
-          api.put(sx[k] + 1, sy[k] + 1, ray.down, flare * 0.5, INK.DIM);
-          api.put(sx[k] + 1, sy[k] - 1, ray.up, flare * 0.5, INK.DIM);
-          api.put(sx[k] - 1, sy[k] + 1, ray.up, flare * 0.5, INK.DIM);
-        }
-      }
-
-      // a few lesser stars off the chain, breathing slowly
-      for (let k = 0; k < K * 2; k++) {
-        const x = Math.floor(hash(k, 21) * cols);
-        const y = Math.floor(hash(k, 22) * rows);
-        api.put(x, y, small, 0.25 + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.7 + k * 2.3)), INK.DIM);
       }
     };
   },
@@ -2327,5 +1676,5 @@ export const shore: Program = {
   },
 };
 
-export const programs = { hero, octagon, orb, rays, stream, vortex, river, spindle, frontier, weave, current, clouds, kanji, world, strata, quests, stars, shore };
+export const programs = { hero, rays, stream, spindle, frontier, threads, current, kanji, world, shore };
 export type ProgramName = keyof typeof programs;

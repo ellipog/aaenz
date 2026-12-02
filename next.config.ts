@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
         destination: "https://aaen.studio/:path*",
         permanent: true,
       },
+      // Stellar lives on the home page now; the page it had sends its readers there
+      {
+        source: "/minecraft",
+        destination: "/#stellar",
+        permanent: true,
+      },
     ];
   },
 };

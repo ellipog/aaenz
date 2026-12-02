@@ -4,25 +4,25 @@ import { useEffect, useRef } from "react";
 import { SHORE } from "./ascii/shore-shape";
 
 /*
- * The cursor: a red ■ at the point, and four hairline corners standing round it
- * as a small reticle. Over a link or a control the corners leave the point and
- * lock onto what it will press, framing the words themselves (not the padding
- * round them) in red; along a row of links they glide from one to the next, and
- * a press snaps them in. A link too big to frame, like a whole card, locks onto
- * the part of it nearest the pointer instead. The corners reach a little: with
- * the pointer over empty ground or a plate, a link whose words are within a few
- * pixels is locked onto all the same, and a press there goes to it (and not to
- * the plate), so nobody has to land on the letters. Over a plate the reticle opens a
- * little; over a field it folds away and the point stands up into a caret. On
- * the white sand the ink turns to void.
+ * The cursor: a small cross of light with a red core at the point, and a halo of
+ * four arcs round it. Over a link or a control the arcs leave the point and lock
+ * onto what it will press, framing the words themselves (not the padding round
+ * them) in red, while the light draws in to its core; along a row of links they
+ * glide from one to the next, and a press draws them in a little. A link too big
+ * to frame, like a whole card, locks onto the part of it nearest the pointer
+ * instead. The arcs reach a little: with the pointer over empty ground or a
+ * plate, a link whose words are within a few pixels is locked onto all the same,
+ * and a press there goes to it (and not to the plate), so nobody has to land on
+ * the letters. Over a plate the halo opens a little; over a field it folds away
+ * and the core stands up into a caret. On the white sand the ink turns to void.
  *
  * The point never moves on its own: it sits exactly where the pointer is, read
  * from raw updates and set on whole device pixels, so it doesn't swim or shimmer.
- * The corners ride along with whatever they hang on (the point, or the element
+ * The arcs ride along with whatever they hang on (the point, or the element
  * they're locked to, through any scrolling) and springs only change their shape,
  * so they never trail behind either.
  *
- * All DOM: five small elements moved by transform on the compositor. Fine
+ * All DOM: six small elements moved by transform on the compositor. Fine
  * pointers only: touch, and anyone who asks for reduced motion, keep the system
  * cursor.
  */
@@ -34,8 +34,9 @@ const BONE = "#ece7db";
 const RED = "#e3271d";
 const VOID = "#050505";
 
-const ARM = 7; // each corner's arms, px
-const PAD = 6; // between the corners and what they frame
+const ARM = 9; // each arc's radius, px
+const GLINT = 23; // the cross of light, its longer beam, px
+const PAD = 6; // between the arcs and what they frame
 const LOCK_W = 460; // the largest box the corners will frame
 const LOCK_H = 200;
 const REACH = 18; // how far from a link's words the corners still reach for it, px
@@ -99,7 +100,7 @@ export default function Cursor() {
     const host = ref.current;
     if (!host) return;
     if (!matchMedia("(pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const [point, ...corners] = Array.from(host.children) as HTMLElement[];
+    const [glint, point, ...corners] = Array.from(host.children) as HTMLElement[];
     const root = document.documentElement;
     root.classList.add("cursor");
 
@@ -127,8 +128,10 @@ export default function Cursor() {
     let shown = 0;
     let typing = 0;
     let plate = 0;
+    let held01 = 0; // how far the light has drawn in to its core, while the arcs frame something
     let press = 0;
     let ink = "";
+    let light = "";
     let raf = 0;
     let last = 0;
     let dpr = 0;
@@ -269,9 +272,11 @@ export default function Cursor() {
       was.x = ax;
       was.y = ay;
 
+      held01 = ease(held01, box ? 1 : 0, 14, dt);
+
       let goals: [number, number][];
       if (box) {
-        const pad = PAD - press * 3;
+        const pad = PAD - press * 1.5;
         goals = [
           [box.l - pad, box.t - pad],
           [box.r + pad, box.t - pad],
@@ -279,7 +284,7 @@ export default function Cursor() {
           [box.r + pad, box.b + pad],
         ];
       } else {
-        const s = (pressing ? 14 : 9 + plate * 5) * (1 - press * 0.35) * (1 - 0.8 * typing);
+        const s = (pressing ? 15 : 11 + plate * 5) * (1 - press * 0.15) * (1 - 0.8 * typing);
         goals = [
           [p.x - s, p.y - s],
           [p.x + s, p.y - s],
@@ -305,24 +310,29 @@ export default function Cursor() {
 
       const want = pressing ? RED : sand ? VOID : BONE;
       if (want !== ink) host.style.color = ink = want;
-      const cornerA = (shown * (1 - typing) * (pressing ? 1 : 0.7)).toFixed(3);
+      const cornerA = (shown * (1 - typing) * (pressing ? 1 : 0.6)).toFixed(3);
       for (const el of corners) el.style.opacity = cornerA;
 
-      // the point, on whole device pixels: a red square, drawn in to a dot while the corners frame
-      // something (so it doesn't sit on the words), a caret over a field, a flash of ink on a press
-      const size = snap(box ? 3 : pressing ? 4 : 5);
+      // the cross of light round the point, drawn in while the arcs frame something or a field is typed in
+      const lit = sand ? VOID : BONE;
+      if (lit !== light) glint.style.color = light = lit;
+      glint.style.transform = `translate3d(${snap(p.x - GLINT / 2)}px,${snap(p.y - GLINT / 2)}px,0) scale(${(1 - 0.6 * held01).toFixed(3)})`;
+      glint.style.opacity = (shown * (1 - typing) * (1 - held01) * 0.9).toFixed(3);
+
+      // the core, on whole device pixels: a red dot, a caret over a field
+      const size = snap(3);
       const w = snap(size + (2 - size) * typing);
       const h = snap(size + (16 - size) * typing);
       point.style.width = `${w}px`;
       point.style.height = `${h}px`;
       point.style.transform = `translate3d(${snap(p.x - w / 2)}px,${snap(p.y - h / 2)}px,0)`;
       point.style.opacity = shown.toFixed(3);
-      point.style.background = press > 0.55 ? (sand ? VOID : BONE) : RED;
 
       const settling =
         Math.abs(shown - (p.in ? 1 : 0)) > 0.004 ||
         Math.abs(typing - (mode === "text" ? 1 : 0)) > 0.004 ||
-        Math.abs(plate - (mode === "plate" ? 1 : 0)) > 0.004;
+        Math.abs(plate - (mode === "plate" ? 1 : 0)) > 0.004 ||
+        Math.abs(held01 - (box ? 1 : 0)) > 0.004;
       if (moving || settling || press > 0.01) raf = requestAnimationFrame(frame);
       else last = 0;
     };
@@ -431,16 +441,32 @@ export default function Cursor() {
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[95] text-bone [contain:strict] [transition:color_.15s]" ref={ref}>
-      <span className="absolute left-0 top-0 opacity-0 will-change-transform" />
+      {/* the cross of light: a long beam, a short one, a soft bloom where they cross */}
+      <span
+        className="absolute left-0 top-0 opacity-0 will-change-transform"
+        style={{
+          width: GLINT,
+          height: GLINT,
+          background: [
+            "linear-gradient(to bottom, transparent, currentColor 50%, transparent) 50% 50% / 1px 100% no-repeat",
+            "linear-gradient(to right, transparent, currentColor 50%, transparent) 50% 50% / 13px 1px no-repeat",
+            "radial-gradient(circle closest-side, color-mix(in srgb, currentColor 38%, transparent), transparent) 50% 50% / 13px 13px no-repeat",
+          ].join(", "),
+          filter: "drop-shadow(0 0 2px currentColor)",
+        }}
+      />
+      <span className="absolute left-0 top-0 rounded-full bg-red opacity-0 will-change-transform" />
       {CORNERS.map((k) => (
         <span
-          className="absolute left-0 top-0 h-[7px] w-[7px] border-[1.5px] border-solid opacity-0 will-change-transform"
+          className="absolute left-0 top-0 h-[9px] w-[9px] border-[1.5px] border-solid opacity-0 will-change-transform"
           key={k}
           style={{
             borderLeftColor: k[1] === "l" ? "currentColor" : "transparent",
             borderRightColor: k[1] === "r" ? "currentColor" : "transparent",
             borderTopColor: k[0] === "t" ? "currentColor" : "transparent",
             borderBottomColor: k[0] === "b" ? "currentColor" : "transparent",
+            [`border${k[0] === "t" ? "Top" : "Bottom"}${k[1] === "l" ? "Left" : "Right"}Radius`]: "100%",
+            filter: "drop-shadow(0 0 1.5px currentColor)",
           }}
         />
       ))}
