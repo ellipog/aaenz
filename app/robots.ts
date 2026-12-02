@@ -11,6 +11,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://aaenz.no/sitemap.xml",
+    sitemap: "https://aaen.studio/sitemap.xml",
   };
 }

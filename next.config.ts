@@ -14,8 +14,14 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
+        has: [{ type: "host", value: "www.aaen.studio" }],
+        destination: "https://aaen.studio/:path*",
+        permanent: true,
+      },
+      {
+        source: "/:path*",
         has: [{ type: "host", value: "www.aaenz.no" }],
-        destination: "https://aaenz.no/:path*",
+        destination: "https://aaen.studio/:path*",
         permanent: true,
       },
     ];

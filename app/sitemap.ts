@@ -10,13 +10,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       lastModified: new Date(),
       priority: 1,
-      url: "https://aaenz.no/",
+      url: "https://aaen.studio/",
     },
     {
       changeFrequency: "monthly",
       lastModified: new Date(),
       priority: 0.8,
-      url: "https://aaenz.no/minecraft",
+      url: "https://aaen.studio/minecraft",
     },
   ];
 }

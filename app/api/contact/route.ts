@@ -95,7 +95,7 @@ export async function POST(req: Request) {
     from,
     to,
     replyTo: email,
-    subject: `[aaenz.no] word from ${name}`,
+    subject: `[aaen.studio] word from ${name}`,
     text: `From: ${name} <${email}>\n\n${message}`,
     html: `<p>From: <strong>${safe.name}</strong> &lt;${safe.email}&gt;</p><p>${safe.message.replace(/\n/g, "<br />")}</p>`,
   });

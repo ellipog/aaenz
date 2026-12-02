@@ -10,7 +10,7 @@ const description =
   "Aaen Studios is an independent software studio — Calx, a compiled language that is memory-safe without a garbage collector and exact to the bit; Calcite, a Minecraft server written from scratch in it; loom, a self-hostable agent app built on it; and Stellar, a suite of Minecraft mods for Fabric and NeoForge. Also kern, galdr and yomion.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://aaenz.no"),
+  metadataBase: new URL("https://aaen.studio"),
   title,
   description,
   applicationName: "aaen studios",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "aaen studios",
     locale: "en",
-    url: "https://aaenz.no/",
+    url: "https://aaen.studio/",
     title,
     description,
   },

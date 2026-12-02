@@ -5,7 +5,7 @@ const MODRINTH_USER = "Ellipog";
 // https://www.curseforge.com/members/ellipog/projects
 const CURSEFORGE_AUTHOR_ID = 30254096;
 const CACHE_TTL_MS = 60_000;
-const USER_AGENT = "aaenz.no downloads counter (elliot@aaenz.no)";
+const USER_AGENT = "aaen.studio downloads counter (elliot@aaenz.no)";
 
 type Counts = { downloads: number | null };
 

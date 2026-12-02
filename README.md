@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://aaenz.no">
+  <a href="https://aaen.studio">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="public/assets/logo-mark-light.png">
       <img src="public/assets/logo-mark.png" alt="aaen studios" width="96">
@@ -7,7 +7,7 @@
   </a>
 </p>
 
-<h1 align="center">aaenz.no</h1>
+<h1 align="center">aaen.studio</h1>
 
 <p align="center">The website of Aaen Studios.</p>
 
@@ -15,12 +15,12 @@
   <a href="https://calxlang.com">算 CALX</a> 〜
   <a href="https://calcitemc.com">晶 CALCITE</a> 〜
   <a href="https://loom.rip">織 LOOM</a> 〜
-  <a href="https://aaenz.no/minecraft">星 STELLAR</a>
+  <a href="https://aaen.studio/minecraft">星 STELLAR</a>
 </p>
 
 <p align="center">
-  <a href="https://aaenz.no">
-    <img src="https://aaenz.no/opengraph-image" alt="aaen studios share card">
+  <a href="https://aaen.studio">
+    <img src="https://aaen.studio/opengraph-image" alt="aaen studios share card">
   </a>
 </p>
 
@@ -50,8 +50,8 @@ Drawn by [`engine.ts`](components/ascii/engine.ts) from [`programs.ts`](componen
 | `current` | 〜 ︴ | background |
 
 <p align="center">
-  <a href="https://aaenz.no/minecraft">
-    <img src="https://aaenz.no/minecraft/opengraph-image" alt="Minecraft share card" width="600">
+  <a href="https://aaen.studio/minecraft">
+    <img src="https://aaen.studio/minecraft/opengraph-image" alt="Minecraft share card" width="600">
   </a>
 </p>
 
@@ -83,6 +83,6 @@ All optional, in `.env.local`.
 | [`public/assets/`](public/assets/) | Logo and source images ([prompts](prompts.md)) |
 | [`docs/`](docs/) | Specs and research notes |
 
-Design rules: [STYLE.md](STYLE.md). A push to `master` deploys aaenz.no.
+Design rules: [STYLE.md](STYLE.md). A push to `master` deploys aaen.studio.
 
 <p align="center"><sub>AAEN STUDIOS ・ © MMXXVI</sub></p>
