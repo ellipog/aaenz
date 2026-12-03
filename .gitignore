@@ -47,3 +47,8 @@ next-env.d.ts
 
 # agent workspace
 /.zcode/
+
+# mail worker
+/mail-worker/node_modules/
+/mail-worker/.wrangler/
+/mail-worker/.dev.vars

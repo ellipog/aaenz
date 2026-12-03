@@ -1,0 +1,15 @@
+name = "aaen-mail"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+FORWARD_TO = "elliotsaaen@gmail.com"
+FROM_ADDRESS = "Aaen Studios <hi@aaen.studio>"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aaen-mail"
+database_id = "REPLACE_WITH_D1_ID"
+
+# Secrets (wrangler secret put): API_TOKEN, RESEND_API_KEY
