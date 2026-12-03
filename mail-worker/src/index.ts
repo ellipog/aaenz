@@ -113,6 +113,19 @@ export default {
       return send(req, env);
     }
 
+    if (parts[0] === "signature" && parts.length === 1) {
+      if (req.method === "GET") return json({ signature: await getSignature(env), suggested: SUGGESTED });
+      if (req.method === "PUT") {
+        const body = (await req.json().catch(() => null)) as Partial<Signature> | null;
+        const sig: Signature = { text: String(body?.text ?? "").slice(0, 2000), logo: Boolean(body?.logo) };
+        await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('signature', ?)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
+          .bind(JSON.stringify(sig))
+          .run();
+        return json({ ok: true });
+      }
+    }
+
     return json({ error: "not found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
@@ -149,23 +162,71 @@ async function send(req: Request, env: Env): Promise<Response> {
   if (inReplyTo) headers["In-Reply-To"] = inReplyTo;
   if (refs) headers["References"] = refs;
 
+  const sig = await getSignature(env);
+  const fullText = sig.text.trim() ? `${text.trimEnd()}\n\n-- \n${sig.text.trim()}` : text;
+  const html = `<div style="font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#111">${textToHtml(text)}${signatureHtml(sig)}</div>`;
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: env.FROM_ADDRESS, to, subject, text, headers }),
+    body: JSON.stringify({ from: env.FROM_ADDRESS, to, subject, text: fullText, html, headers }),
   });
   const out = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
   if (!res.ok) return json({ error: out.message ?? `Resend answered ${res.status}` }, 502);
 
   const id = crypto.randomUUID();
   await env.DB.prepare(
-    `INSERT INTO messages (id, folder, from_addr, to_addr, subject, date, text, attachments, message_id,
+    `INSERT INTO messages (id, folder, from_addr, to_addr, subject, date, text, html, attachments, message_id,
        in_reply_to, refs, unread, provider_id)
-     VALUES (?, 'sent', ?, ?, ?, ?, ?, '[]', NULL, ?, ?, 0, ?)`,
+     VALUES (?, 'sent', ?, ?, ?, ?, ?, ?, '[]', NULL, ?, ?, 0, ?)`,
   )
-    .bind(id, addressOf(env.FROM_ADDRESS), to.join(", "), subject, Date.now(), text, inReplyTo, refs, out.id ?? null)
+    .bind(id, addressOf(env.FROM_ADDRESS), to.join(", "), subject, Date.now(), fullText, html, inReplyTo, refs,
+      out.id ?? null)
     .run();
   return json({ ok: true, id });
+}
+
+type Signature = { text: string; logo: boolean };
+
+const SUGGESTED: Signature = { text: "Elliot\nAaen Studios", logo: true };
+
+const LOGO_URL = "https://aaen.studio/assets/logo-mark.png";
+
+async function getSignature(env: Env): Promise<Signature> {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'signature'`).first<{ value: string }>();
+  return row ? (JSON.parse(row.value) as Signature) : SUGGESTED;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// Plain text as HTML: quoted lines (> …) greyed, line breaks kept.
+function textToHtml(text: string): string {
+  return text
+    .split("\n")
+    .map((l) => (l.startsWith(">") ? `<span style="color:#777">${escapeHtml(l)}</span>` : escapeHtml(l)))
+    .join("<br>");
+}
+
+// The mark beside the lines; the first line bold, a bare domain or address linked.
+function signatureHtml(sig: Signature): string {
+  const lines = sig.text.trim().split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) return "";
+  const body = lines
+    .map((l, i) => {
+      const e = escapeHtml(l);
+      let v = e;
+      if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(l)) v = `<a href="mailto:${e}" style="color:#555">${e}</a>`;
+      else if (/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(l))
+        v = `<a href="${l.startsWith("http") ? e : `https://${e}`}" style="color:#555;text-decoration:none">${e}</a>`;
+      return i === 0 ? `<strong style="color:#111">${v}</strong>` : v;
+    })
+    .join("<br>");
+  const logo = sig.logo
+    ? `<td style="padding-right:14px;vertical-align:top"><img src="${LOGO_URL}" width="40" height="40" alt="Aaen Studios" style="display:block;border:0"></td>`
+    : "";
+  return `<table cellpadding="0" cellspacing="0" border="0" style="margin-top:28px;font-size:13px;line-height:1.5;color:#555"><tr>${logo}<td style="${sig.logo ? "border-left:1px solid #ddd;padding-left:14px;" : ""}vertical-align:top">${body}</td></tr></table>`;
 }
 
 function addressOf(from: string): string {

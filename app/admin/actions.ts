@@ -2,7 +2,17 @@
 
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, requireAdmin, startSession } from "@/lib/admin/auth";
-import { deleteMail, MailError, sendMail } from "@/lib/admin/mail";
+import { deleteMail, MailError, saveSignature, sendMail } from "@/lib/admin/mail";
+
+export async function signature(_: string | null, form: FormData): Promise<string | null> {
+  await requireAdmin();
+  try {
+    await saveSignature({ text: String(form.get("text") ?? ""), logo: form.get("logo") === "on" });
+  } catch (e) {
+    return e instanceof MailError ? e.message : "Saving failed.";
+  }
+  return "Saved.";
+}
 
 export async function login(_: string | null, form: FormData): Promise<string | null> {
   const result = checkPassword(String(form.get("password") ?? ""));

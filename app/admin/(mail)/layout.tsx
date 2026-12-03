@@ -22,6 +22,9 @@ export default async function MailLayout({ children }: { children: React.ReactNo
           <Link className="no-underline hover:text-red" href="/admin/compose">
             COMPOSE
           </Link>
+          <Link className="no-underline hover:text-red" href="/admin/signature">
+            SIGNATURE
+          </Link>
           <form action={logout}>
             <button className="mono text-faint hover:text-red" type="submit">
               SIGN OUT

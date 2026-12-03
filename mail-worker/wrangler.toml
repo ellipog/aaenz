@@ -10,6 +10,6 @@ FROM_ADDRESS = "Aaen Studios <hi@aaen.studio>"
 [[d1_databases]]
 binding = "DB"
 database_name = "aaen-mail"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "4fe5ddf8-5c45-457c-845e-cb0d3fc8b11a"
 
 # Secrets (wrangler secret put): API_TOKEN, RESEND_API_KEY

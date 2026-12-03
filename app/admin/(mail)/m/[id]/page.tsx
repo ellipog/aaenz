@@ -3,11 +3,7 @@ import { notFound } from "next/navigation";
 import { getMail } from "@/lib/admin/mail";
 import { remove } from "../../../actions";
 import { button, when } from "../../../ui";
-
-// Mail HTML renders in a sandbox with no scripts, forms or same-origin access; links open in a new tab.
-const FRAME_HEAD =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src https: data:">` +
-  `<base target="_blank"><style>body{margin:16px;font-family:system-ui,sans-serif;background:#fff;color:#111}</style>`;
+import MailFrame from "./mail-frame";
 
 export default async function Reader({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -53,13 +49,7 @@ export default async function Reader({ params }: { params: Promise<{ id: string 
 
       <div className="mt-8 border-t border-line pt-6">
         {m.html ? (
-          <iframe
-            className="h-[70vh] w-full border-0 bg-white"
-            referrerPolicy="no-referrer"
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            srcDoc={FRAME_HEAD + m.html}
-            title="message"
-          />
+          <MailFrame html={m.html} />
         ) : (
           <pre className="m-0 whitespace-pre-wrap break-words font-mono text-[13px] text-bone">{m.text ?? ""}</pre>
         )}

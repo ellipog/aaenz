@@ -66,6 +66,16 @@ export async function deleteMail(id: string): Promise<void> {
   await call(`/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export type Signature = { text: string; logo: boolean };
+
+export async function getSignature() {
+  return call<{ signature: Signature; suggested: Signature }>(`/signature`);
+}
+
+export async function saveSignature(sig: Signature): Promise<void> {
+  await call(`/signature`, { method: "PUT", body: JSON.stringify(sig) });
+}
+
 export async function sendMail(input: { to: string; subject: string; text: string; replyTo?: string }) {
   return call<{ ok: true; id: string }>(`/send`, { method: "POST", body: JSON.stringify(input) });
 }
