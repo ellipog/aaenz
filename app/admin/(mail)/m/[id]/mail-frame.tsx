@@ -30,8 +30,10 @@ export default function MailFrame({ html }: { html: string }) {
       if (!doc || doc === done || doc.URL !== "about:srcdoc" || !doc.body) return;
       done = doc;
 
+      // the html element's own box, not scrollHeight: scrollHeight never drops below the frame's height
       const fit = () => {
-        frame.style.height = `${Math.max(doc.documentElement.scrollHeight, 120)}px`;
+        const h = Math.ceil(doc.documentElement.getBoundingClientRect().height);
+        frame.style.height = `${Math.max(h, 80)}px`;
       };
       fit();
       observer?.disconnect();
@@ -79,7 +81,7 @@ export default function MailFrame({ html }: { html: string }) {
       referrerPolicy="no-referrer"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={HEAD + html}
-      style={{ height: "60vh" }}
+      style={{ height: 160 }}
       title="message"
     />
   );
