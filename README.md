@@ -57,6 +57,19 @@ All optional, in `.env.local`.
 | `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL` | Contact form |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Email shown on the page |
 | `CURSEFORGE_API_KEY` | Download count |
+| `ADMIN_PASSWORD_HASH` (`bun scripts/admin-hash.ts <file>`), `ADMIN_SESSION_SECRET` | `/admin` sign-in |
+| `MAIL_API_URL`, `MAIL_API_TOKEN` | The mail worker, for `/admin` and `/mcp` |
+| `OAUTH_ISSUER` | `/mcp` OAuth issuer, default `https://aaen.studio` |
+
+## Mail
+
+hi@aaen.studio goes through the worker in [`mail-worker/`](mail-worker/): it forwards each mail to Gmail, keeps it in D1, files it into its conversation, and sends through Resend. `/admin` reads and sends through it; `/mcp` is the same mail for agents (OAuth, approved with the `/admin` sign-in; connected apps are listed and revoked at `/admin/apps`).
+
+```sh
+cd mail-worker
+bunx wrangler d1 execute aaen-mail --remote --file=migrations/<file>.sql   # schema changes
+bunx wrangler deploy
+```
 
 ## Layout
 
@@ -65,7 +78,8 @@ All optional, in `.env.local`.
 | [`app/`](app/) | Pages, share cards, API routes |
 | [`components/ascii/`](components/ascii/) | Plate engine and plates |
 | [`components/`](components/) | Header, footer, cursor, scroll rail, contact form |
-| [`lib/`](lib/) | Stellar mods, share-card helpers |
+| [`lib/`](lib/) | Stellar mods, share-card helpers, admin auth, mail client, OAuth, MCP tools |
+| [`mail-worker/`](mail-worker/) | Cloudflare Email Worker and mail API |
 | [`public/assets/`](public/assets/) | Logo and source images ([prompts](prompts.md)) |
 | [`docs/`](docs/) | Specs and research notes |
 

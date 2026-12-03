@@ -1,27 +1,29 @@
-import { getMail } from "@/lib/admin/mail";
+import { notFound, redirect } from "next/navigation";
+import { getDraft, getMail } from "@/lib/admin/mail";
 import ComposeForm from "./compose-form";
 
-export default async function Compose({ searchParams }: { searchParams: Promise<{ reply?: string }> }) {
-  const { reply } = await searchParams;
-  const orig = reply ? await getMail(reply) : null;
+export default async function Compose({ searchParams }: { searchParams: Promise<{ reply?: string; draft?: string }> }) {
+  const { reply, draft: draftId } = await searchParams;
 
-  let initial = { to: "", subject: "", text: "", replyTo: "" };
-  if (orig) {
-    const quoted = (orig.text ?? "")
-      .split("\n")
-      .map((l) => `> ${l}`)
-      .join("\n");
-    initial = {
-      to: orig.from_addr ?? "",
-      subject: /^re:/i.test(orig.subject ?? "") ? (orig.subject ?? "") : `Re: ${orig.subject ?? ""}`,
-      text: `\n\nOn ${new Date(orig.date).toUTCString()}, ${orig.from_name || orig.from_addr} wrote:\n${quoted}`,
-      replyTo: orig.id,
-    };
+  // Replies are written inside their conversation.
+  if (reply) {
+    const m = await getMail(reply);
+    if (m?.thread_id) redirect(`/admin/t/${m.thread_id}`);
   }
+
+  const draft = draftId ? await getDraft(draftId) : null;
+  if (draftId && !draft) notFound();
+
+  const initial = draft
+    ? { draftId: draft.id, to: draft.to.join(", "), cc: draft.cc.join(", "), subject: draft.subject, text: draft.text, via: draft.created_via, threadId: draft.thread_id }
+    : { draftId: "", to: "", cc: "", subject: "", text: "", via: null, threadId: null };
 
   return (
     <>
-      <h1 className="mono m-0 mb-2 text-dim">{orig ? "REPLY" : "COMPOSE"} ・ FROM HI@AAEN.STUDIO</h1>
+      <h1 className="mono m-0 mb-2 text-dim">
+        {draft ? "DRAFT" : "COMPOSE"} ・ FROM HI@AAEN.STUDIO
+        {draft?.created_via && draft.created_via !== "admin" ? ` ・ BY ${draft.created_via.toUpperCase()}` : ""}
+      </h1>
       <ComposeForm initial={initial} />
     </>
   );

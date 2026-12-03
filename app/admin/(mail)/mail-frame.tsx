@@ -99,6 +99,22 @@ function invertIfDarkMark(img: HTMLImageElement) {
   }
 }
 
+// The earlier mail a reply quotes (Gmail, Apple Mail, Outlook, Yahoo, and our own sends) folds under ···.
+const QUOTES = `.gmail_quote, blockquote[type="cite"], .yahoo_quoted, #divRplyFwdMsg, #appendonsend ~ *, div[id^="mail-editor-reference-message"]`;
+
+function foldQuotes(doc: Document) {
+  const found = Array.from(doc.body.querySelectorAll<HTMLElement>(QUOTES));
+  const outer = found.filter((el) => !found.some((o) => o !== el && o.contains(el)));
+  if (outer.length === 0) return;
+  const details = doc.createElement("details");
+  const summary = doc.createElement("summary");
+  summary.textContent = "···";
+  summary.style.cssText = "list-style:none;cursor:pointer;display:inline-block;padding:0 8px;margin:12px 0 4px;border:1px solid #8884;letter-spacing:2px;font-size:12px;opacity:.75";
+  details.appendChild(summary);
+  outer[0].before(details);
+  for (const el of outer) details.appendChild(el);
+}
+
 function darken(doc: Document) {
   const win = doc.defaultView;
   if (!win) return;
@@ -126,6 +142,7 @@ export default function MailFrame({ html }: { html: string }) {
       if (!doc || doc === done || doc.URL !== "about:srcdoc" || !doc.body) return;
       done = doc;
 
+      foldQuotes(doc);
       if (hasOwnBackground(doc)) {
         doc.documentElement.style.background = "#fff";
         frame.style.background = "#fff";

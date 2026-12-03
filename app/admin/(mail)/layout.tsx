@@ -4,6 +4,16 @@ import { logout } from "../actions";
 
 export const dynamic = "force-dynamic";
 
+const NAV = [
+  ["/admin", "INBOX"],
+  ["/admin/sent", "SENT"],
+  ["/admin/drafts", "DRAFTS"],
+  ["/admin/archive", "ARCHIVE"],
+  ["/admin/compose", "COMPOSE"],
+  ["/admin/signature", "SIGNATURE"],
+  ["/admin/apps", "APPS"],
+] as const;
+
 export default async function MailLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
@@ -12,19 +22,12 @@ export default async function MailLayout({ children }: { children: React.ReactNo
         <Link className="mincho text-[22px] leading-none no-underline" href="/admin">
           管理
         </Link>
-        <nav className="mono flex flex-wrap items-center gap-5 text-dim">
-          <Link className="no-underline hover:text-red" href="/admin">
-            INBOX
-          </Link>
-          <Link className="no-underline hover:text-red" href="/admin/sent">
-            SENT
-          </Link>
-          <Link className="no-underline hover:text-red" href="/admin/compose">
-            COMPOSE
-          </Link>
-          <Link className="no-underline hover:text-red" href="/admin/signature">
-            SIGNATURE
-          </Link>
+        <nav className="mono flex flex-wrap items-center gap-x-5 gap-y-2 text-dim">
+          {NAV.map(([href, label]) => (
+            <Link className="no-underline hover:text-red" href={href} key={href}>
+              {label}
+            </Link>
+          ))}
           <form action={logout}>
             <button className="mono text-faint hover:text-red" type="submit">
               SIGN OUT

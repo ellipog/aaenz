@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { login } from "../actions";
 import { button, field } from "../ui";
 
-export default function LoginForm() {
+export default function LoginForm({ next }: { next: string }) {
   const [error, action, pending] = useActionState(login, null);
   return (
     <form action={action} className="mt-10">
+      <input name="next" type="hidden" value={next} />
       <label className="mono block text-faint" htmlFor="password">
         PASSWORD
       </label>

@@ -54,7 +54,7 @@ export async function startSession(): Promise<void> {
   (await cookies()).set(COOKIE, `${exp}.${sign(exp, key)}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/admin",
     maxAge: MAX_AGE_S,
   });
@@ -73,7 +73,13 @@ export async function isAdmin(): Promise<boolean> {
   return Number(exp) > Date.now();
 }
 
-/** Every admin page and action calls this before touching mail. */
-export async function requireAdmin(): Promise<void> {
-  if (!(await isAdmin())) redirect("/admin/login");
+/** Every admin page and action calls this before touching mail. `next` is where sign-in returns to. */
+export async function requireAdmin(next?: string): Promise<void> {
+  if (await isAdmin()) return;
+  redirect(next && safeNext(next) ? `/admin/login?next=${encodeURIComponent(next)}` : "/admin/login");
+}
+
+/** Only paths inside /admin are places to return to after sign-in. */
+export function safeNext(next: string | null | undefined): string | null {
+  return next && /^\/admin(\/|$|\?)/.test(next) && !next.startsWith("//") ? next : null;
 }
